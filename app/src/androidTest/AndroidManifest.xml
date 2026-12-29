@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only the signed test target should be able to query the synthetic SAF tree. -->
+        <provider
+            android:name="com.spineviewer.FixtureProvider"
+            android:authorities="com.spineviewer.test.files"
+            android:exported="true"
+            android:permission="com.spineviewer.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+    </application>
+</manifest>

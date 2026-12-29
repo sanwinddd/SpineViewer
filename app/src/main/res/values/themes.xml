@@ -8,6 +8,7 @@
         <item name="colorSecondary">@color/accent</item>
         <item name="colorOnSecondary">@color/bg_dark</item>
         <item name="android:colorBackground">@color/bg_primary</item>
+        <item name="android:windowBackground">@color/bg_primary</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:statusBarColor">@color/bg_dark</item>
@@ -17,10 +18,16 @@
 
     <style name="Theme.SpineViewer.Preview" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:colorBackground">@color/bg_dark</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
         <item name="android:statusBarColor">@color/bg_dark</item>
         <item name="android:navigationBarColor">#00000000</item>
         <item name="android:windowTranslucentNavigation">true</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="PreviewIconButton">
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@android:color/white</item>
     </style>
 
 </resources>

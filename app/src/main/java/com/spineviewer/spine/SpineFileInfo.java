@@ -2,33 +2,35 @@ package com.spineviewer.spine;
 
 import android.net.Uri;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
 
-/**
- * Holds metadata about a discovered Spine skeleton file set.
- * A complete Spine skeleton consists of:
- *  - a .json or .skel file (skeleton data)
- *  - one or more .atlas files (texture atlas descriptors)
- *  - one or more .png files (texture images)
- */
+/** Metadata for one skeleton. The children URI is shared by all entries in a folder. */
 public class SpineFileInfo {
     public final Uri skeletonUri;
-    public final Uri atlasUri;          // may be null if not found
-    public final String name;           // display name (filename without extension)
+    public final Uri atlasUri;
+    public final Uri childrenUri;
+    public final String name;
     public final boolean isBinary;
-    /** URIs of all sibling files in the same directory (used to copy textures etc). */
-    public final List<Uri> siblingUris = new ArrayList<>();
-    public SpineVersion detectedVersion;   // null if could not detect
-    public SpineVersion selectedVersion;   // user-selected override, or == detectedVersion
-    public String rawVersionString;        // e.g. "4.1.23"
-    public long fileSizeBytes;
+    public final SpineVersion detectedVersion;
+    public final String rawVersionString;
+    public final long fileSizeBytes;
+    private final String searchName;
+    private SpineVersion selectedVersion;
+    private String versionLabel;
+    private String searchVersion;
 
-    public SpineFileInfo(Uri skeletonUri, Uri atlasUri, String name, boolean isBinary) {
+    public SpineFileInfo(Uri skeletonUri, Uri atlasUri, Uri childrenUri, String name, boolean isBinary,
+                         long size, SpineFileDetector.DetectionResult detection) {
         this.skeletonUri = skeletonUri;
         this.atlasUri = atlasUri;
+        this.childrenUri = childrenUri;
         this.name = name;
         this.isBinary = isBinary;
+        fileSizeBytes = size;
+        detectedVersion = detection.detectedVersion;
+        rawVersionString = detection.rawVersionString;
+        searchName = name.toLowerCase(Locale.ROOT);
+        selectVersion(null);
     }
 
     public SpineVersion getEffectiveVersion() {
@@ -37,17 +39,26 @@ public class SpineFileInfo {
                SpineVersion.latest();
     }
 
-    public boolean hasAtlas() {
-        return atlasUri != null;
+    public SpineVersion getSelectedVersion() {
+        return selectedVersion;
     }
 
-    public String getVersionLabel() {
+    public void selectVersion(SpineVersion version) {
+        selectedVersion = version;
         if (rawVersionString != null && !rawVersionString.isEmpty()) {
-            return "Spine " + rawVersionString + " (runtime " + getEffectiveVersion().getDisplayName() + ")";
+            versionLabel = "Spine " + rawVersionString + " (runtime " + getEffectiveVersion().getDisplayName() + ")";
+        } else if (detectedVersion != null) {
+            versionLabel = "Spine " + detectedVersion.getDisplayName();
+        } else {
+            versionLabel = "Unknown version";
         }
-        if (detectedVersion != null) {
-            return "Spine " + detectedVersion.getDisplayName();
-        }
-        return "Unknown version";
+        searchVersion = versionLabel.toLowerCase(Locale.ROOT);
     }
+
+    public boolean matches(String normalizedQuery) {
+        return searchName.contains(normalizedQuery) || searchVersion.contains(normalizedQuery);
+    }
+
+    public boolean hasAtlas() { return atlasUri != null; }
+    public String getVersionLabel() { return versionLabel; }
 }

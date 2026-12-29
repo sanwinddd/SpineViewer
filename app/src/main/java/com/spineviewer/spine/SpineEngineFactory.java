@@ -3,10 +3,10 @@ package com.spineviewer.spine;
 import com.spineviewer.spine.engines.*;
 
 /**
- * Creates the appropriate SpineViewerEngine for a given version.
+ * Creates the appropriate AbstractSpineEngine for a given version.
  */
 public class SpineEngineFactory {
-    public static SpineViewerEngine create(SpineVersion version) {
+    public static AbstractSpineEngine create(SpineVersion version) {
         switch (version) {
             case V1_6: return new SpineEngine16();
             case V1_7: return new SpineEngine17();

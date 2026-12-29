@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gl_container"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg_dark">
+    android:layout_height="match_parent">
 
-    <!-- libGDX GL surface goes here (inserted programmatically at index 0) -->
-    <FrameLayout
-        android:id="@+id/gl_container"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
+    <!-- The GL surface is inserted at index 0 beneath these controls. -->
     <!-- Top HUD bar -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,14 +17,12 @@
 
         <!-- Back button -->
         <ImageButton
+            style="@style/PreviewIconButton"
             android:id="@+id/btn_back"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@android:drawable/ic_menu_revert"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:tint="@android:color/white"
-            android:contentDescription="Back"
-            android:onClick="finish" />
+            android:contentDescription="Back" />
 
         <!-- Status text -->
         <TextView
@@ -60,43 +53,39 @@
 
         <!-- Change version -->
         <ImageButton
+            style="@style/PreviewIconButton"
             android:id="@+id/btn_change_version"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@android:drawable/ic_menu_manage"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:tint="@android:color/white"
             android:contentDescription="Change version" />
 
         <!-- Reset camera -->
         <ImageButton
+            style="@style/PreviewIconButton"
             android:id="@+id/btn_reset_camera"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@android:drawable/ic_menu_zoom"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:tint="@android:color/white"
             android:contentDescription="Reset camera" />
 
         <!-- Show bones toggle -->
         <ImageButton
+            style="@style/PreviewIconButton"
             android:id="@+id/btn_show_bones"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@android:drawable/ic_menu_view"
-            android:background="?attr/selectableItemBackgroundBorderless"
             android:alpha="0.4"
-            android:tint="@android:color/white"
             android:contentDescription="Toggle bones" />
 
         <!-- Toggle panel -->
         <ImageButton
+            style="@style/PreviewIconButton"
             android:id="@+id/btn_toggle_panel"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:src="@android:drawable/arrow_down_float"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:tint="@android:color/white"
             android:contentDescription="Toggle control panel" />
 
     </LinearLayout>
@@ -120,21 +109,19 @@
             android:layout_marginBottom="8dp">
 
             <ImageButton
+                style="@style/PreviewIconButton"
                 android:id="@+id/btn_prev_anim"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:src="@android:drawable/ic_media_previous"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:tint="@android:color/white"
                 android:contentDescription="Previous animation" />
 
             <ImageButton
+                style="@style/PreviewIconButton"
                 android:id="@+id/btn_pause"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:src="@android:drawable/ic_media_pause"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:tint="@android:color/white"
                 android:scaleType="centerInside"
                 android:layout_marginEnd="4dp"
                 android:contentDescription="Pause/Play" />
@@ -149,12 +136,11 @@
                 android:popupBackground="@color/surface" />
 
             <ImageButton
+                style="@style/PreviewIconButton"
                 android:id="@+id/btn_next_anim"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:src="@android:drawable/ic_media_next"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:tint="@android:color/white"
                 android:contentDescription="Next animation" />
 
         </LinearLayout>

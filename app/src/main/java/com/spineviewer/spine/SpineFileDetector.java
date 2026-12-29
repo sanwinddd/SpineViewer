@@ -1,18 +1,14 @@
 package com.spineviewer.spine;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
 import android.util.Log;
 
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /**
  * Detects the Spine version from a skeleton file (.json or .skel).
@@ -45,48 +41,50 @@ public class SpineFileDetector {
         }
     }
 
-    /**
-     * Detect version from a URI (SAF or file URI).
-     */
     public static DetectionResult detect(Context context, Uri uri) {
-        String fileName = getFileName(context, uri);
-        boolean looksLikeJson = fileName != null && fileName.toLowerCase().endsWith(".json");
-        boolean looksLikeBinary = fileName != null &&
-                (fileName.toLowerCase().endsWith(".skel") || fileName.toLowerCase().endsWith(".skel.bytes"));
+        String path = uri.getPath();
+        boolean json = path != null && path.toLowerCase(Locale.ROOT).endsWith(".json");
+        return detect(context.getContentResolver(), uri, json, false);
+    }
 
-        try (InputStream is = context.getContentResolver().openInputStream(uri)) {
-            if (is == null) {
-                return new DetectionResult(null, null, false, "Cannot open file");
-            }
-            byte[] header = new byte[512];
-            int read = readFully(is, header);
-            if (read < 4) {
-                return new DetectionResult(null, null, false, "File too small");
-            }
+    /** Null excludes non-Spine JSON. Unversioned skeletons still allow a manual runtime choice. */
+    public static DetectionResult detectForScan(ContentResolver resolver, Uri uri, boolean binary) {
+        return detect(resolver, uri, !binary, true);
+    }
 
-            // Attempt JSON detection first if it looks like JSON or starts with '{'
-            if (looksLikeJson || header[0] == '{') {
-                String text = new String(header, 0, read, StandardCharsets.UTF_8);
-                DetectionResult result = detectFromJson(text);
-                if (result != null) return result;
-            }
+    private static DetectionResult detect(ContentResolver resolver, Uri uri, boolean json, boolean scanning) {
+        try (InputStream input = resolver.openInputStream(uri)) {
+            if (input == null) throw new IOException("Cannot open file");
+            return detectHeader(input, json, scanning);
+        } catch (IOException | SecurityException | IllegalArgumentException e) {
+            Log.w(TAG, "Error reading file header", e);
+            if (json && scanning) return null;
+            return new DetectionResult(null, null, !json, "IO error: " + e.getMessage());
+        }
+    }
 
-            // Try binary detection
-            if (looksLikeBinary || !looksLikeJson) {
-                DetectionResult result = detectFromBinary(header, read);
-                if (result != null) return result;
+    static DetectionResult detectHeader(InputStream input, boolean json, boolean scanning) throws IOException {
+        byte[] header = new byte[512];
+        int read = readFully(input, header);
+        String text = null;
+        if (json || (read > 0 && header[0] == '{')) {
+            text = new String(header, 0, read, StandardCharsets.UTF_8);
+            if (json && scanning && !text.contains("\"skeleton\"") && !text.contains("\"bones\"")) {
+                return null;
             }
-
-            // Last attempt: try JSON regardless
-            String text = new String(header, 0, read, StandardCharsets.UTF_8);
             DetectionResult result = detectFromJson(text);
             if (result != null) return result;
-
-            return new DetectionResult(null, null, false, "Could not detect version from file header");
-        } catch (IOException e) {
-            Log.e(TAG, "Error reading file", e);
-            return new DetectionResult(null, null, false, "IO error: " + e.getMessage());
         }
+        if (!json) {
+            DetectionResult result = detectFromBinary(header, read);
+            if (result != null) return result;
+            if (text == null) {
+                result = detectFromJson(new String(header, 0, read, StandardCharsets.UTF_8));
+                if (result != null) return result;
+            }
+        }
+        return new DetectionResult(null, null, false, read < 4
+                ? "File too small" : "Could not detect version from file header");
     }
 
     /**
@@ -189,25 +187,18 @@ public class SpineFileDetector {
 
         // value = byteCount + 1
         int byteCount = value - 1;
-        if (byteCount <= 0 || pos[0] + byteCount > length) return null;
+        if (byteCount <= 0 || byteCount > length - pos[0]) return null;
 
         String s = new String(data, pos[0], byteCount, StandardCharsets.UTF_8);
         pos[0] += byteCount;
         return s;
     }
 
-    private static String getFileName(Context context, Uri uri) {
-        String path = uri.getPath();
-        if (path == null) return null;
-        int slash = path.lastIndexOf('/');
-        return slash >= 0 ? path.substring(slash + 1) : path;
-    }
-
     private static int readFully(InputStream is, byte[] buf) throws IOException {
         int total = 0;
         while (total < buf.length) {
             int read = is.read(buf, total, buf.length - total);
-            if (read < 0) break;
+            if (read <= 0) break;
             total += read;
         }
         return total;

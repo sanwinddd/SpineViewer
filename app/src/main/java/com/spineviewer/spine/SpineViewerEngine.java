@@ -1,166 +1,165 @@
 package com.spineviewer.spine;
 
-import android.content.Context;
-import android.net.Uri;
-import android.opengl.GLSurfaceView;
 import android.util.Log;
 
-import com.badlogic.gdx.ApplicationListener;
+import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.backends.android.AndroidApplication;
-import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.PolygonSpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
+import com.spineviewer.spine.engines.AbstractSpineEngine;
+
+import java.util.List;
 
 /**
- * Base interface for spine viewer engines, one per runtime version.
- * Each version implementation knows how to load skeleton data and render it
- * using its specific spine runtime classes.
+ * One GL session per preview. All mutations run on the GL thread via AndroidApplication.postRunnable,
+ * which also requests a frame for gestures and controls while continuous rendering is off.
  */
-public abstract class SpineViewerEngine implements ApplicationListener {
-    private static final String TAG = "SpineViewerEngine";
-
-    protected Context context;
-    protected Uri skeletonUri;
-    protected Uri atlasUri;
-    protected SpineVersion version;
-    protected java.util.List<Uri> textureUris;
-
-    // State
-    protected boolean loaded = false;
-    protected String loadError = null;
-    protected String currentAnimation = null;
-    protected boolean looping = true;
-    protected boolean paused = false;
-    protected float timeScale = 1.0f;
-    protected boolean showBones = false;
-    protected boolean showRegions = false;
-
-    // Camera
-    protected OrthographicCamera camera;
-    protected PolygonSpriteBatch batch;
-
-    // Touch/gesture for pan+zoom
-    protected float camX, camY, camZoom = 1.0f;
-    protected float skeletonX, skeletonY;
-
-    // Listener for state updates to the UI
+public final class SpineViewerEngine extends ApplicationAdapter {
     public interface StateListener {
-        void onLoaded(java.util.List<String> animations, java.util.List<String> skins, SpineVersion version);
+        void onLoaded(List<String> animations, List<String> skins, SpineVersion version);
         void onError(String message);
-        void onAnimationComplete(String animationName);
-    }
-    protected StateListener stateListener;
-
-    public void setStateListener(StateListener listener) {
-        this.stateListener = listener;
     }
 
-    public void init(Context context, Uri skeletonUri, Uri atlasUri, SpineVersion version) {
-        init(context, skeletonUri, atlasUri, version, null);
+    private final StateListener listener;
+    private final OrthographicCamera camera = new OrthographicCamera();
+    private PolygonSpriteBatch batch;
+    private TextureAtlas atlas;
+    private AbstractSpineEngine runtime;
+    private float skeletonX, skeletonY;
+    private boolean cameraDirty = true;
+    private boolean poseDirty;
+    private boolean showBones;
+    private boolean paused;
+    private float timeScale = 1f;
+
+    public SpineViewerEngine(StateListener listener) {
+        this.listener = listener;
     }
 
-    public void init(Context context, Uri skeletonUri, Uri atlasUri, SpineVersion version,
-                     java.util.List<Uri> textureUris) {
-        this.context = context;
-        this.skeletonUri = skeletonUri;
-        this.atlasUri = atlasUri;
-        this.version = version;
-        this.textureUris = textureUris;
+    @Override
+    public void create() {
+        Gdx.graphics.setContinuousRendering(false);
+        batch = new PolygonSpriteBatch();
     }
 
-    public boolean isLoaded() { return loaded; }
-    public String getLoadError() { return loadError; }
-    public String getCurrentAnimation() { return currentAnimation; }
-    public boolean isLooping() { return looping; }
-    public float getTimeScale() { return timeScale; }
-
-    public void setTimeScale(float scale) { this.timeScale = scale; }
-    public void setLooping(boolean loop) { this.looping = loop; }
-    public void setPaused(boolean paused) { this.paused = paused; }
-    public boolean isPaused() { return paused; }
-    public void setShowBones(boolean show) { this.showBones = show; }
-    public void setShowRegions(boolean show) { this.showRegions = show; }
-
-    /** Returns the ShapeRenderer used for debug drawing, or null if unavailable. */
-    public com.badlogic.gdx.graphics.glutils.ShapeRenderer getDebugShapeRenderer() { return null; }
-
-    public abstract void setAnimation(String name, boolean loop);
-    public abstract void setSkin(String name);
-    /** Set multiple skins simultaneously (layered/combined). */
-    public void setSkins(java.util.List<String> skinNames) {
-        if (skinNames == null || skinNames.isEmpty()) return;
-        setSkin(skinNames.get(0)); // default: just use first skin
-    }
-    public abstract java.util.List<String> getAnimations();
-    public abstract java.util.List<String> getSkins();
-
-    protected void notifyLoaded(java.util.List<String> animations, java.util.List<String> skins) {
-        if (stateListener != null) {
-            Gdx.app.postRunnable(() ->
-                stateListener.onLoaded(animations, skins, version)
-            );
+    /** Changing runtime keeps the GL surface, batch and uploaded textures alive. */
+    public void load(PreviewFiles files, SpineVersion version) {
+        if (runtime != null) {
+            runtime.dispose();
+            runtime = null;
         }
-    }
+        try {
+            if (atlas == null) atlas = files.uploadAtlas();
+            skeletonX = Gdx.graphics.getWidth() / 2f;
+            skeletonY = Gdx.graphics.getHeight() / 3f;
+            resetCamera();
 
-    protected void notifyError(String msg) {
-        loadError = msg;
-        Log.e(TAG, "SpineEngine error: " + msg);
-        if (stateListener != null) {
-            Gdx.app.postRunnable(() -> stateListener.onError(msg));
+            AbstractSpineEngine next = SpineEngineFactory.create(version);
+            next.loadSkeleton(files.skeleton, atlas, skeletonX, skeletonY);
+            if (!next.getAnimations().isEmpty()) next.setAnimation(next.getAnimations().get(0), true);
+            if (!next.getSkins().isEmpty()) next.setSkin(next.getSkins().get(0));
+            runtime = next;
+            poseDirty = true;
+        } catch (Exception e) {
+            updateRenderMode();
+            Log.e("SpineViewerEngine", "Failed to load skeleton", e);
+            listener.onError("Failed to load skeleton: " + e.getMessage());
+            return;
         }
+        updateRenderMode();
+        listener.onLoaded(runtime.getAnimations(), runtime.getSkins(), version);
     }
 
-    /**
-     * Handle pinch-to-zoom gesture
-     */
+    private boolean playing() {
+        return runtime != null && !paused && !runtime.getAnimations().isEmpty();
+    }
+
+    private void updateRenderMode() {
+        Gdx.graphics.setContinuousRendering(playing());
+    }
+
+    @Override
+    public void resume() {
+        updateRenderMode();
+    }
+
+    public void setPaused(boolean paused) {
+        this.paused = paused;
+        updateRenderMode();
+    }
+
+    public void setTimeScale(float scale) { timeScale = scale; }
+    public void setShowBones(boolean show) { showBones = show; }
+
+    public void setAnimation(String name) {
+        if (runtime == null) return;
+        runtime.setAnimation(name, true);
+        poseDirty = true;
+    }
+
+    public void setSkins(List<String> skins) {
+        if (runtime == null) return;
+        runtime.setSkins(skins);
+        poseDirty = true;
+    }
+
     public void onZoom(float scaleFactor) {
-        camZoom /= scaleFactor;
-        camZoom = MathUtils.clamp(camZoom, 0.1f, 10f);
-        if (camera != null) camera.zoom = camZoom;
+        camera.zoom = MathUtils.clamp(camera.zoom / scaleFactor, 0.1f, 10f);
+        cameraDirty = true;
     }
 
-    /**
-     * Handle pan gesture
-     */
     public void onPan(float dx, float dy) {
-        camX -= dx * camZoom;
-        camY += dy * camZoom;
-        if (camera != null) {
-            camera.position.set(camX, camY, 0);
-        }
+        camera.translate(-dx * camera.zoom, dy * camera.zoom);
+        cameraDirty = true;
     }
 
     public void resetCamera() {
-        camZoom = 1.0f;
-        camX = skeletonX;
-        camY = skeletonY;
-        if (camera != null) {
-            camera.zoom = camZoom;
-            camera.position.set(camX, camY, 0);
-        }
+        camera.zoom = 1f;
+        camera.position.set(skeletonX, skeletonY, 0);
+        cameraDirty = true;
     }
 
     @Override
     public void resize(int width, int height) {
-        if (camera != null) {
-            camera.setToOrtho(false, width, height);
-            camera.position.set(camX, camY, 0);
-            camera.zoom = camZoom;
-        }
+        camera.viewportWidth = width;
+        camera.viewportHeight = height;
+        cameraDirty = true;
     }
 
     @Override
-    public void pause() {}
+    public void render() {
+        Gdx.gl.glClearColor(0.15f, 0.15f, 0.18f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        if (runtime == null) return;
 
-    @Override
-    public void resume() {}
+        if (cameraDirty) {
+            camera.update(false); // Only the combined matrix is used, no picking or frustum culling.
+            batch.setProjectionMatrix(camera.combined);
+            cameraDirty = false;
+        }
+        boolean playing = playing();
+        if (playing || poseDirty) {
+            float delta = playing ? Math.min(Gdx.graphics.getDeltaTime(), 0.033f) * timeScale : 0f;
+            runtime.update(delta);
+            poseDirty = false;
+        }
+        batch.begin();
+        runtime.draw(batch);
+        batch.end();
+        if (showBones) runtime.renderDebug(camera.combined);
+    }
 
     @Override
     public void dispose() {
+        if (runtime != null) runtime.dispose();
+        if (atlas != null) atlas.dispose();
         if (batch != null) batch.dispose();
+        // libGDX can retain the last AndroidApplication until another preview starts.
+        runtime = null;
+        atlas = null;
+        batch = null;
     }
 }

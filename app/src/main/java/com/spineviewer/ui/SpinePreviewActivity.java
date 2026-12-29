@@ -1,5 +1,7 @@
 package com.spineviewer.ui;
 
+import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -12,20 +14,21 @@ import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 import com.spineviewer.R;
-import com.spineviewer.spine.SpineEngineFactory;
+import com.spineviewer.spine.PreviewFiles;
+import com.spineviewer.spine.SpineFileInfo;
 import com.spineviewer.spine.SpineVersion;
 import com.spineviewer.spine.SpineViewerEngine;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Full-screen Spine animation preview.
@@ -34,11 +37,11 @@ import java.util.List;
 public class SpinePreviewActivity extends AndroidApplication
         implements SpineViewerEngine.StateListener {
 
-    public static final String EXTRA_SKELETON_URI = "skeleton_uri";
-    public static final String EXTRA_ATLAS_URI    = "atlas_uri";
-    public static final String EXTRA_VERSION      = "version";
-    public static final String EXTRA_NAME         = "name";
-    public static final String EXTRA_TEXTURE_URIS = "texture_uris";
+    private static final String EXTRA_SKELETON_URI = "skeleton_uri";
+    private static final String EXTRA_ATLAS_URI    = "atlas_uri";
+    private static final String EXTRA_VERSION      = "version";
+    private static final String EXTRA_BINARY       = "binary";
+    private static final String EXTRA_CHILDREN_URI = "children_uri";
 
     private SpineViewerEngine engine;
 
@@ -59,12 +62,26 @@ public class SpinePreviewActivity extends AndroidApplication
 
     // State
     private SpineVersion currentVersion;
-    private String skeletonUriStr, atlasUriStr, skeletonName;
+    private Thread loader;
+    private PreviewFiles files;
+    private boolean paused;
     private List<String> animations;
     private List<String> skins;
     private int currentAnimIdx = 0;
     private boolean[] selectedSkins;
-    private ArrayList<Uri> textureUris;
+
+    static Intent intentFor(Context context, SpineFileInfo info) {
+        Intent intent = new Intent(context, SpinePreviewActivity.class);
+        intent.putExtra(EXTRA_SKELETON_URI, info.skeletonUri.toString());
+        if (info.atlasUri != null)
+            intent.putExtra(EXTRA_ATLAS_URI, info.atlasUri.toString());
+        intent.putExtra(EXTRA_VERSION, info.getEffectiveVersion().name());
+        intent.putExtra(EXTRA_BINARY, info.isBinary);
+        if (info.childrenUri != null) {
+            intent.putExtra(EXTRA_CHILDREN_URI, info.childrenUri.toString());
+        }
+        return intent;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,16 +89,12 @@ public class SpinePreviewActivity extends AndroidApplication
         // Set our custom layout (which includes the GL container + UI overlay)
         setContentView(R.layout.activity_spine_preview);
 
-        skeletonUriStr = getIntent().getStringExtra(EXTRA_SKELETON_URI);
-        atlasUriStr    = getIntent().getStringExtra(EXTRA_ATLAS_URI);
         String versionName = getIntent().getStringExtra(EXTRA_VERSION);
-        skeletonName   = getIntent().getStringExtra(EXTRA_NAME);
         currentVersion = versionName != null ? SpineVersion.valueOf(versionName) : SpineVersion.latest();
-        textureUris    = 
-        getParcelableUriListCompat(getIntent(), EXTRA_TEXTURE_URIS);
-
+        engine = new SpineViewerEngine(this);
         bindViews();
-        launchEngine(currentVersion);
+        createGlView();
+        loadVersion(currentVersion);
     }
 
     private void bindViews() {
@@ -109,8 +122,8 @@ public class SpinePreviewActivity extends AndroidApplication
         seekTimeScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
                 float scale = (p + 1) / 10f;
-                tvTimeScale.setText(String.format("%.1f×", scale));
-                if (engine != null) engine.setTimeScale(scale);
+                tvTimeScale.setText(String.format(Locale.getDefault(), "%.1f×", scale));
+                postRunnable(() -> engine.setTimeScale(scale));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -121,22 +134,22 @@ public class SpinePreviewActivity extends AndroidApplication
             controlPanel.setVisibility(panelVisible ? View.VISIBLE : View.GONE);
         });
 
-        btnResetCamera.setOnClickListener(v -> { if (engine != null) engine.resetCamera(); });
+        btnResetCamera.setOnClickListener(v -> postRunnable(engine::resetCamera));
 
         btnShowBones.setOnClickListener(v -> {
             showBones = !showBones;
-            if (engine != null) engine.setShowBones(showBones);
+            boolean show = showBones;
+            postRunnable(() -> engine.setShowBones(show));
             btnShowBones.setAlpha(showBones ? 1.0f : 0.4f);
         });
 
         btnPause.setOnClickListener(v -> {
-            if (engine != null) {
-                boolean newPaused = !engine.isPaused();
-                engine.setPaused(newPaused);
-                btnPause.setImageResource(newPaused
+            paused = !paused;
+            boolean pause = paused;
+            postRunnable(() -> engine.setPaused(pause));
+            btnPause.setImageResource(paused
                     ? android.R.drawable.ic_media_play
                     : android.R.drawable.ic_media_pause);
-            }
         });
 
         btnPrev.setOnClickListener(v -> stepAnimation(-1));
@@ -149,10 +162,8 @@ public class SpinePreviewActivity extends AndroidApplication
 
         spinnerAnimation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                currentAnimIdx = pos;
-                if (animations != null && engine != null) {
-                    engine.setAnimation(animations.get(pos), true);
-                }
+                if (animations == null || pos == currentAnimIdx || pos < 0 || pos >= animations.size()) return;
+                selectAnimation(pos);
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
         });
@@ -163,33 +174,63 @@ public class SpinePreviewActivity extends AndroidApplication
         scaleDetector = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override public boolean onScale(ScaleGestureDetector d) {
-                        if (engine != null) engine.onZoom(d.getScaleFactor());
+                        float scale = d.getScaleFactor();
+                        postRunnable(() -> engine.onZoom(scale));
                         return true;
                     }
                 });
     }
 
-    private void launchEngine(SpineVersion version) {
-        // Remove old GL view if re-launching
-        FrameLayout container = findViewById(R.id.gl_container);
-        container.removeAllViews();
-
+    void loadVersion(SpineVersion version) {
         currentVersion = version;
         tvVersion.setText("v" + version.getDisplayName());
         tvStatus.setText("Loading…");
+        btnChangeVersion.setEnabled(false);
+        animations = skins = null;
+        spinnerAnimation.setAdapter(null);
+        if (files != null) {
+            postRunnable(() -> engine.load(files, version));
+            return;
+        }
 
-        engine = SpineEngineFactory.create(version);
-        engine.init(this,
-                Uri.parse(skeletonUriStr),
-                atlasUriStr != null ? Uri.parse(atlasUriStr) : null,
-                version,
-                textureUris);
-        engine.setStateListener(this);
+        Uri skeleton = Uri.parse(getIntent().getStringExtra(EXTRA_SKELETON_URI));
+        String atlas = getIntent().getStringExtra(EXTRA_ATLAS_URI);
+        String children = getIntent().getStringExtra(EXTRA_CHILDREN_URI);
+        boolean binary = getIntent().getBooleanExtra(EXTRA_BINARY, false);
+        loader = new Thread(() -> {
+            try {
+                PreviewFiles prepared = PreviewFiles.prepare(getApplicationContext(), skeleton, binary,
+                        atlas == null ? null : Uri.parse(atlas), children == null ? null : Uri.parse(children));
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        prepared.delete();
+                        return;
+                    }
+                    files = prepared;
+                    postRunnable(() -> engine.load(prepared, version));
+                });
+            } catch (Exception e) {
+                if (!Thread.currentThread().isInterrupted()) onError("Failed to load skeleton: " + e.getMessage());
+            }
+        }, "Spine file loader");
+        loader.start();
+    }
 
+    @Override
+    protected void onDestroy() {
+        if (loader != null) loader.interrupt();
+        if (files != null) files.delete();
+        super.onDestroy();
+    }
+
+    private void createGlView() {
+        FrameLayout container = findViewById(R.id.gl_container);
         AndroidApplicationConfiguration config = new AndroidApplicationConfiguration();
         config.useGL30 = false;
         config.numSamples = 2;
         config.disableAudio = true;
+        config.useAccelerometer = false;
+        config.useCompass = false;
 
         // initializeForView creates the GL surface; we embed it in our container
         View glView = initializeForView(engine, config);
@@ -211,8 +252,10 @@ public class SpinePreviewActivity extends AndroidApplication
                     lastTouchY = event.getY();
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (event.getPointerCount() == 1 && engine != null) {
-                        engine.onPan(event.getX() - lastTouchX, event.getY() - lastTouchY);
+                    if (event.getPointerCount() == 1) {
+                        float dx = event.getX() - lastTouchX;
+                        float dy = event.getY() - lastTouchY;
+                        postRunnable(() -> engine.onPan(dx, dy));
                         lastTouchX = event.getX();
                         lastTouchY = event.getY();
                     }
@@ -224,9 +267,14 @@ public class SpinePreviewActivity extends AndroidApplication
 
     private void stepAnimation(int dir) {
         if (animations == null || animations.isEmpty()) return;
-        currentAnimIdx = (currentAnimIdx + dir + animations.size()) % animations.size();
+        selectAnimation((currentAnimIdx + dir + animations.size()) % animations.size());
         spinnerAnimation.setSelection(currentAnimIdx);
-        if (engine != null) engine.setAnimation(animations.get(currentAnimIdx), true);
+    }
+
+    private void selectAnimation(int position) {
+        currentAnimIdx = position;
+        String name = animations.get(position);
+        postRunnable(() -> engine.setAnimation(name));
     }
 
     private void showVersionPicker() {
@@ -242,7 +290,7 @@ public class SpinePreviewActivity extends AndroidApplication
                 .setSingleChoiceItems(labels, sel, (dialog, which) -> {
                     dialog.dismiss();
                     if (versions[which] != currentVersion) {
-                        launchEngine(versions[which]);
+                        loadVersion(versions[which]);
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -253,14 +301,14 @@ public class SpinePreviewActivity extends AndroidApplication
 
     @Override
     public void onLoaded(List<String> animations, List<String> skins, SpineVersion version) {
-        this.animations = animations;
-        this.skins = skins;
-        this.currentVersion = version;
-        // Initialize: select the first skin by default
-        selectedSkins = new boolean[skins.size()];
-        if (!skins.isEmpty()) selectedSkins[0] = true;
-
         runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            this.animations = animations;
+            this.skins = skins;
+            currentAnimIdx = 0;
+            selectedSkins = new boolean[skins.size()];
+            if (!skins.isEmpty()) selectedSkins[0] = true;
+            btnChangeVersion.setEnabled(true);
             tvStatus.setText("✓  " + animations.size() + " animations  •  "
                     + skins.size() + " skins");
             tvVersion.setText("v" + version.getDisplayName());
@@ -270,16 +318,14 @@ public class SpinePreviewActivity extends AndroidApplication
             animAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spinnerAnimation.setAdapter(animAdapter);
 
-            updateSkinButton();
-            applySelectedSkins();
+            updateSkinButton(activeSkins());
         });
     }
 
     private void showSkinPicker() {
         if (skins == null || skins.isEmpty()) return;
         String[] labels = skins.toArray(new String[0]);
-        boolean[] checked = new boolean[skins.size()];
-        for (int i = 0; i < skins.size(); i++) checked[i] = selectedSkins[i];
+        boolean[] checked = selectedSkins.clone();
 
         new AlertDialog.Builder(this)
                 .setTitle("Select Skins (multi-select)")
@@ -291,20 +337,25 @@ public class SpinePreviewActivity extends AndroidApplication
                     boolean anySelected = false;
                     for (boolean b : checked) if (b) { anySelected = true; break; }
                     if (!anySelected && checked.length > 0) checked[0] = true;
+                    if (Arrays.equals(selectedSkins, checked)) return;
                     selectedSkins = checked;
-                    updateSkinButton();
-                    applySelectedSkins();
+                    List<String> active = activeSkins();
+                    updateSkinButton(active);
+                    postRunnable(() -> engine.setSkins(active));
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
-    private void updateSkinButton() {
-        if (btnSkin == null || skins == null) return;
+    private List<String> activeSkins() {
         List<String> active = new ArrayList<>();
         for (int i = 0; i < skins.size(); i++) {
-            if (i < selectedSkins.length && selectedSkins[i]) active.add(skins.get(i));
+            if (selectedSkins[i]) active.add(skins.get(i));
         }
+        return active;
+    }
+
+    private void updateSkinButton(List<String> active) {
         if (active.isEmpty()) {
             btnSkin.setText("none");
         } else if (active.size() == 1) {
@@ -314,20 +365,11 @@ public class SpinePreviewActivity extends AndroidApplication
         }
     }
 
-    private void applySelectedSkins() {
-        if (engine == null || skins == null) return;
-        List<String> active = new ArrayList<>();
-        for (int i = 0; i < skins.size(); i++) {
-            if (i < selectedSkins.length && selectedSkins[i]) active.add(skins.get(i));
-        }
-        if (!active.isEmpty()) {
-            engine.setSkins(active);
-        }
-    }
-
     @Override
     public void onError(String message) {
         runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            btnChangeVersion.setEnabled(true);
             tvStatus.setText("⚠ " + message);
             new AlertDialog.Builder(this)
                     .setTitle("Load Error — Spine " + currentVersion.getDisplayName())
@@ -337,17 +379,4 @@ public class SpinePreviewActivity extends AndroidApplication
                     .show();
         });
     }
-
-    @Override
-    public void onAnimationComplete(String animationName) {}
-    /** Compat helper: safe on API 24+ and API 33+. */
-    @SuppressWarnings({"deprecation", "unchecked"})
-    private static ArrayList<Uri> getParcelableUriListCompat(android.content.Intent intent, String key) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            return intent.getParcelableArrayListExtra(key, Uri.class);
-        } else {
-            return intent.getParcelableArrayListExtra(key);
-        }
-    }
-
 }

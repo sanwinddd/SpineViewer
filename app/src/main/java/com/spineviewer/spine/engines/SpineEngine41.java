@@ -1,8 +1,9 @@
 package com.spineviewer.spine.engines;
 
-import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.g2d.PolygonSpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
 
 import com.spineviewer.spine.runtime.v41.Animation;
@@ -16,9 +17,6 @@ import com.spineviewer.spine.runtime.v41.SkeletonRenderer;
 import com.spineviewer.spine.runtime.v41.SkeletonRendererDebug;
 import com.spineviewer.spine.runtime.v41.Skin;
 
-import com.spineviewer.spine.SpineVersion;
-
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,31 +25,19 @@ import java.util.List;
  */
 public class SpineEngine41 extends AbstractSpineEngine {
 
-    private TextureAtlas textureAtlas;
     private SkeletonRenderer skeletonRenderer;
     private SkeletonRendererDebug debugRenderer;
     private Skeleton skeleton;
     private AnimationState animationState;
-    private final List<String> animationNames = new ArrayList<>();
-    private final List<String> skinNames = new ArrayList<>();
 
     @Override
-    protected void loadSkeleton() throws Exception {
-        version = SpineVersion.V4_1;
-
+    public void loadSkeleton(FileHandle skeletonFileHandle, TextureAtlas textureAtlas,
+                             float skeletonX, float skeletonY) throws Exception {
         skeletonRenderer = new SkeletonRenderer();
         skeletonRenderer.setPremultipliedAlpha(false);
-        debugRenderer = new SkeletonRendererDebug();
 
-        if (atlasFileHandle == null) {
-            throw new Exception("No .atlas file found.\nPlease place the .atlas and .png texture files in the same folder as the skeleton file.");
-        }
-        textureAtlas = new TextureAtlas(atlasFileHandle);
-
-        // Determine format and load skeleton data
         SkeletonData skeletonData;
-        String fname = skeletonFileHandle.name().toLowerCase();
-        if (fname.endsWith(".skel") || fname.endsWith(".bytes")) {
+        if (skeletonFileHandle.extension().equals("skel")) {
             SkeletonBinary binary = new SkeletonBinary(textureAtlas);
             binary.setScale(1.0f);
             skeletonData = binary.readSkeletonData(skeletonFileHandle);
@@ -77,52 +63,38 @@ public class SpineEngine41 extends AbstractSpineEngine {
         skeleton = new Skeleton(skeletonData);
         skeleton.setToSetupPose();
         skeleton.updateWorldTransform();
-        skeletonX = Gdx.graphics.getWidth() / 2f;
-        skeletonY = Gdx.graphics.getHeight() / 3f;
         skeleton.setX(skeletonX);
         skeleton.setY(skeletonY);
-        camX = skeletonX;
-        camY = skeletonY;
-        if (camera != null) camera.position.set(camX, camY, 0);
 
-        // Set up animation state
         AnimationStateData stateData = new AnimationStateData(skeletonData);
         animationState = new AnimationState(stateData);
-        if (!animationNames.isEmpty()) {
-            currentAnimation = animationNames.get(0);
-            animationState.setAnimation(0, currentAnimation, true);
-        }
-
-        loaded = true;
-        notifyLoaded(animationNames, skinNames);
     }
 
     @Override
-    protected void renderSkeleton(float delta) {
-        if (!loaded || skeleton == null) return;
-        animationState.update(delta * timeScale);
+    public void update(float delta) {
+        animationState.update(delta);
         animationState.apply(skeleton);
         skeleton.updateWorldTransform();
-        batch.begin();
-        skeletonRenderer.draw(batch, skeleton);
-        batch.end();
     }
 
     @Override
-    protected void renderDebug() {
-        if (skeleton == null || debugRenderer == null) return;
-        debugRenderer.setBones(showBones);
-        debugRenderer.getShapeRenderer().setProjectionMatrix(camera.combined);
+    public void draw(PolygonSpriteBatch batch) {
+        skeletonRenderer.draw(batch, skeleton);
+    }
+
+    @Override
+    public void renderDebug(Matrix4 projection) {
+        if (debugRenderer == null) {
+            debugRenderer = new SkeletonRendererDebug();
+            debugRenderer.setBones(true);
+        }
+        debugRenderer.getShapeRenderer().setProjectionMatrix(projection);
         debugRenderer.draw(skeleton);
     }
 
     @Override
     public void setAnimation(String name, boolean loop) {
-        currentAnimation = name;
-        looping = loop;
-        if (animationState != null) {
-            animationState.setAnimation(0, name, loop);
-        }
+        animationState.setAnimation(0, name, loop);
     }
 
     @Override
@@ -144,30 +116,20 @@ public class SpineEngine41 extends AbstractSpineEngine {
             if (skin != null) combined.addSkin(skin);
         }
         skeleton.setSkin(combined);
-        // For each slot, use the best attachment from the combined skin
+        // Preserve the first attachment per slot without rescanning the skin for every slot.
         var slots = skeleton.getSlots();
-        for (int i = 0, n = slots.size; i < n; i++) {
-            boolean found = false;
-            for (var entry : combined.getAttachments()) {
-                if (entry.getSlotIndex() == i) {
-                    slots.get(i).setAttachment(entry.getAttachment());
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) slots.get(i).setAttachment(null);
+        Skin.SkinEntry[] first = new Skin.SkinEntry[slots.size];
+        for (var entry : combined.getAttachments()) {
+            int slot = entry.getSlotIndex();
+            if (first[slot] == null) first[slot] = entry;
+        }
+        for (int i = 0; i < slots.size; i++) {
+            slots.get(i).setAttachment(first[i] == null ? null : first[i].getAttachment());
         }
     }
 
     @Override
-    public List<String> getAnimations() { return animationNames; }
-
-    @Override
-    public List<String> getSkins() { return skinNames; }
-
-    @Override
     public void dispose() {
-        super.dispose();
-        if (textureAtlas != null) textureAtlas.dispose();
+        if (debugRenderer != null) debugRenderer.getShapeRenderer().dispose();
     }
 }

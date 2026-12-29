@@ -2,6 +2,8 @@
 
 A file manager and animation previewer for [Spine](https://esotericsoftware.com/) skeleton files on Android.
 
+Download the signed APK from [GitHub Releases](https://github.com/sanwinddd/SpineViewer/releases/latest). Android 7.0 or later is required.
+
 ## Features
 
 - **Browse folders** using Android Storage Access Framework (no root needed)
@@ -60,7 +62,13 @@ Requirements: Android Studio (current stable), JDK 17, Android SDK 35.
 ```bash
 # In Android Studio: File > Open > SpineViewer
 # Or on command line (after setting sdk.dir in local.properties):
-./gradlew assembleDebug
+bash gradlew assembleDebug
+
+# JVM tests (header detection, atlas lookup and runtime compatibility)
+bash gradlew testDebugUnitTest
+
+# With an Android 7.0+ emulator or device connected
+bash gradlew connectedDebugAndroidTest
 ```
 
 Gradle version: **8.13**
@@ -68,6 +76,8 @@ AGP version: **8.7.3**
 libGDX version: **1.13.0**
 Min SDK: **24** (Android 7.0)
 Target SDK: **35**
+
+The Android tests use a synthetic 40-file document tree with opaque IDs. They check that scanning queries the directory once, opening a preview reads only the selected skeleton, atlas and two texture pages, and switching runtimes reuses the uploaded textures. They also exercise paused controls and playback.
 
 ## Architecture
 
@@ -77,10 +87,12 @@ app/src/main/java/com/spineviewer/
 │   ├── SpineVersion.java          — enum: V1_6 … V4_3 (14 versions)
 │   ├── SpineFileDetector.java     — reads version from JSON/binary header
 │   ├── SpineFileInfo.java         — metadata for a skeleton + atlas pair
-│   ├── SpineViewerEngine.java     — abstract base (ApplicationListener)
+│   ├── PreviewFiles.java          — prepares only the selected files off the GL thread
+│   ├── IndexedTextureAtlas.java   — first-match region lookup by name
+│   ├── SpineViewerEngine.java     — GL session, camera, playback and runtime switching
 │   ├── SpineEngineFactory.java    — creates the right engine per version
 │   ├── engines/
-│   │   ├── AbstractSpineEngine.java  — shared libGDX setup, camera, file copy
+│   │   ├── AbstractSpineEngine.java  — runtime-specific loading, pose and drawing interface
 │   │   ├── SpineEngine16.java        — Spine 1.6 runtime
 │   │   ├── SpineEngine17.java        — Spine 1.7 runtime
 │   │   ├── SpineEngine20.java        — Spine 2.0 runtime
@@ -108,4 +120,5 @@ app/src/main/java/com/spineviewer/
 ## License
 
 The bundled Spine Runtimes are subject to the [Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license).
+The APK includes the [third-party notices](app/src/main/assets/THIRD_PARTY_NOTICES.txt).
 This viewer app code is provided as-is for personal/development use.

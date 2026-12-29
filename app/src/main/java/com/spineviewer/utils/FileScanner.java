@@ -1,138 +1,129 @@
 package com.spineviewer.utils;
 
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
 import android.util.Log;
-
-import androidx.documentfile.provider.DocumentFile;
 
 import com.spineviewer.spine.SpineFileDetector;
 import com.spineviewer.spine.SpineFileInfo;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
-/**
- * Recursively scans a SAF document tree for Spine skeleton files (.json, .skel)
- * and tries to pair each with a corresponding .atlas file.
- */
-public class FileScanner {
+/** Scans a SAF tree using one metadata query per directory. */
+public final class FileScanner {
     private static final String TAG = "FileScanner";
+    private static final String[] COLUMNS = {
+            Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE
+    };
 
     public static List<SpineFileInfo> scanForSpineFiles(Context context, Uri treeUri) {
+        ContentResolver resolver = context.getContentResolver();
         List<SpineFileInfo> results = new ArrayList<>();
-        DocumentFile root = DocumentFile.fromTreeUri(context, treeUri);
-        if (root == null) return results;
-
-        scanDirectory(context, root, results);
+        List<String> pending = new ArrayList<>();
+        HashSet<String> visited = new HashSet<>();
+        pending.add(DocumentsContract.getTreeDocumentId(treeUri));
+        while (!pending.isEmpty() && !Thread.currentThread().isInterrupted()) {
+            String id = pending.remove(pending.size() - 1);
+            if (!visited.add(id)) continue;
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, id);
+            scanDirectory(resolver, children, pending, results);
+        }
         return results;
     }
 
-    private static void scanDirectory(Context context, DocumentFile dir, List<SpineFileInfo> results) {
-        DocumentFile[] children = dir.listFiles();
-        if (children == null) return;
-
-        // Build a map of name (no extension) → files for pairing
-        Map<String, Uri> atlasMap = new HashMap<>();
-        Map<String, Uri> pngMap = new HashMap<>();
-        List<DocumentFile> skeletons = new ArrayList<>();
-        List<Uri> siblingUris = new ArrayList<>();
-
-        for (DocumentFile f : children) {
-            if (!f.isFile()) continue;
-            String name = f.getName();
-            if (name == null) continue;
-            String lower = name.toLowerCase();
-
-            if (lower.endsWith(".skel") || lower.endsWith(".skel.bytes")) {
-                skeletons.add(f);
-            } else if (lower.endsWith(".json") && !lower.endsWith(".fnt") && couldBeSpineJson(context, f)) {
-                skeletons.add(f);
-            } else if (lower.endsWith(".atlas")) {
-                String base = baseName(name);
-                atlasMap.put(base, f.getUri());
-            } else if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".webp")) {
-                String base = baseName(name);
-                pngMap.put(base, f.getUri());
-            }
-            // Collect URIs of all non-directory files in this directory
-            siblingUris.add(f.getUri());
-        }
-
-        // Pair skeletons with their atlas
-        for (DocumentFile skelFile : skeletons) {
-            String fn = skelFile.getName();
-            if (fn == null) continue;
-            String base = baseName(fn);
-            boolean isBinary = fn.toLowerCase().endsWith(".skel") || fn.toLowerCase().endsWith(".bytes");
-
-            // Try to find atlas: exact base match, or any atlas in same folder
-            Uri atlasUri = atlasMap.get(base);
-            if (atlasUri == null) {
-                // Try removing extra suffixes like "skeleton" suffix
-                for (Map.Entry<String, Uri> e : atlasMap.entrySet()) {
-                    if (base.startsWith(e.getKey()) || e.getKey().startsWith(base)) {
-                        atlasUri = e.getValue();
-                        break;
-                    }
+    private static void scanDirectory(ContentResolver resolver, Uri children, List<String> pending,
+                                      List<SpineFileInfo> results) {
+        NavigableMap<String, Uri> atlases = new TreeMap<>();
+        List<Candidate> candidates = new ArrayList<>();
+        int firstDirectory = pending.size();
+        try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null)) {
+            if (cursor == null) return;
+            int idColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID);
+            int nameColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME);
+            int typeColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE);
+            int sizeColumn = cursor.getColumnIndex(Document.COLUMN_SIZE);
+            while (cursor.moveToNext()) {
+                if (Thread.currentThread().isInterrupted()) return;
+                String id = cursor.getString(idColumn);
+                if (id == null) continue;
+                if (Document.MIME_TYPE_DIR.equals(cursor.getString(typeColumn))) {
+                    pending.add(id);
+                    continue;
+                }
+                String name = cursor.getString(nameColumn);
+                if (name == null) continue;
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.endsWith(".atlas")) {
+                    atlases.put(name.substring(0, name.lastIndexOf('.')),
+                            DocumentsContract.buildDocumentUriUsingTree(children, id));
+                    continue;
+                }
+                boolean json = lower.endsWith(".json");
+                boolean bytes = lower.endsWith(".skel.bytes");
+                if (json || bytes || lower.endsWith(".skel")) {
+                    long size = sizeColumn < 0 || cursor.isNull(sizeColumn) ? 0 : cursor.getLong(sizeColumn);
+                    int end = bytes ? name.length() - ".skel.bytes".length() : name.lastIndexOf('.');
+                    candidates.add(new Candidate(DocumentsContract.buildDocumentUriUsingTree(children, id),
+                            name.substring(0, end), !json, size));
                 }
             }
-            if (atlasUri == null && !atlasMap.isEmpty()) {
-                // Just take the first atlas in the same folder
-                atlasUri = atlasMap.values().iterator().next();
-            }
-
-            SpineFileInfo info = new SpineFileInfo(skelFile.getUri(), atlasUri, base, isBinary);
-            info.fileSizeBytes = skelFile.length();
-            info.siblingUris.addAll(siblingUris);
-
-            // Detect version
-            SpineFileDetector.DetectionResult detection = SpineFileDetector.detect(context, skelFile.getUri());
-            info.detectedVersion = detection.detectedVersion;
-            info.selectedVersion = detection.detectedVersion;
-            info.rawVersionString = detection.rawVersionString;
-
-            results.add(info);
-            Log.d(TAG, "Found: " + base + " version=" + info.rawVersionString + " atlas=" + (atlasUri != null));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot list directory", e);
         }
+        // Preserve the provider's depth-first order when popping the pending directories.
+        Collections.reverse(pending.subList(firstDirectory, pending.size()));
 
-        // Recurse into subdirectories
-        for (DocumentFile f : children) {
-            if (f.isDirectory()) {
-                scanDirectory(context, f, results);
-            }
+        // Close the directory cursor before opening any streams or descending into subdirectories.
+        for (Candidate file : candidates) {
+            if (Thread.currentThread().isInterrupted()) return;
+            SpineFileDetector.DetectionResult detection =
+                    SpineFileDetector.detectForScan(resolver, file.uri, file.binary);
+            if (detection == null) continue;
+            Uri atlas = findAtlas(atlases, file.base);
+            results.add(new SpineFileInfo(file.uri, atlas, children, file.base, file.binary, file.size, detection));
         }
     }
 
-    /**
-     * Quick check if a JSON file is likely a Spine skeleton (looks for "skeleton" key).
-     */
-    private static boolean couldBeSpineJson(Context context, DocumentFile f) {
-        try (java.io.InputStream is = context.getContentResolver().openInputStream(f.getUri())) {
-            if (is == null) return false;
-            byte[] buf = new byte[256];
-            int n = is.read(buf);
-            if (n < 2) return false;
-            String sample = new String(buf, 0, n);
-            // A spine JSON starts with { and contains "skeleton" or "bones" near the top
-            return sample.contains("\"skeleton\"") || sample.contains("\"bones\"");
-        } catch (Exception e) {
-            return false;
+    /** Prefer an exact match, then either prefix, then any atlas in the folder. */
+    private static Uri findAtlas(NavigableMap<String, Uri> atlases, String base) {
+        if (atlases.isEmpty()) return null;
+        Map.Entry<String, Uri> match = atlases.ceilingEntry(base);
+        if (match != null && match.getKey().startsWith(base)) return match.getValue();
+        // Jump over unrelated keys by shortening the prefix to the common part.
+        String prefix = base;
+        while ((match = atlases.floorEntry(prefix)) != null) {
+            String key = match.getKey();
+            if (prefix.startsWith(key)) return match.getValue();
+            int i = 0;
+            while (prefix.charAt(i) == key.charAt(i)) i++;
+            prefix = prefix.substring(0, i);
         }
+        return atlases.firstEntry().getValue();
     }
 
-    private static String baseName(String fileName) {
-        // Remove known extensions
-        String name = fileName;
-        for (String ext : new String[]{".skel.bytes", ".skel", ".json", ".atlas", ".png", ".jpg", ".webp"}) {
-            if (name.toLowerCase().endsWith(ext)) {
-                name = name.substring(0, name.length() - ext.length());
-                break;
-            }
+    private static final class Candidate {
+        final Uri uri;
+        final String base;
+        final boolean binary;
+        final long size;
+
+        Candidate(Uri uri, String base, boolean binary, long size) {
+            this.uri = uri;
+            this.base = base;
+            this.binary = binary;
+            this.size = size;
         }
-        return name;
     }
 }

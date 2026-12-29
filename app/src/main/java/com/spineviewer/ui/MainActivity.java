@@ -6,8 +6,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.DocumentsContract;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -31,19 +29,22 @@ import com.spineviewer.spine.SpineFileInfo;
 import com.spineviewer.spine.SpineVersion;
 import com.spineviewer.utils.FileScanner;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity
         implements SpineFileAdapter.OnFileClickListener {
-
-    private static final int REQUEST_PERMISSIONS = 100;
 
     private RecyclerView recyclerView;
     private SpineFileAdapter adapter;
     private View emptyView;
     private View loadingView;
-    private List<SpineFileInfo> fileList = new ArrayList<>();
+    private final Map<Uri, SpineFileInfo> files = new LinkedHashMap<>();
+    private ExecutorService scanner = Executors.newSingleThreadExecutor();
+    private int pendingScans;
 
     private ActivityResultLauncher<Uri> folderPickerLauncher;
     private ActivityResultLauncher<String[]> permissionLauncher;
@@ -61,7 +62,7 @@ public class MainActivity extends AppCompatActivity
         emptyView = findViewById(R.id.empty_view);
         loadingView = findViewById(R.id.loading_view);
 
-        adapter = new SpineFileAdapter(this, fileList, this);
+        adapter = new SpineFileAdapter(files.values(), this);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
@@ -132,8 +133,14 @@ public class MainActivity extends AppCompatActivity
             return true;
         }
         if (item.getItemId() == R.id.action_clear) {
-            fileList.clear();
-            adapter.notifyDataSetChanged();
+            if (pendingScans > 0) {
+                scanner.shutdownNow();
+                scanner = Executors.newSingleThreadExecutor();
+                pendingScans = 0;
+                loadingView.setVisibility(View.GONE);
+            }
+            files.clear();
+            adapter.refresh();
             updateEmptyView();
             return true;
         }
@@ -167,18 +174,24 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void scanFolder(Uri treeUri) {
+        pendingScans++;
         loadingView.setVisibility(View.VISIBLE);
         emptyView.setVisibility(View.GONE);
 
-        new Thread(() -> {
+        ExecutorService queue = scanner;
+        queue.execute(() -> {
             List<SpineFileInfo> found = FileScanner.scanForSpineFiles(this, treeUri);
             runOnUiThread(() -> {
-                loadingView.setVisibility(View.GONE);
-                // Add/merge new results
+                // A clear may have cancelled the scan after its result was posted.
+                if (queue.isShutdown() || isFinishing()) return;
+                if (--pendingScans == 0) loadingView.setVisibility(View.GONE);
                 for (SpineFileInfo info : found) {
-                    if (!fileList.contains(info)) fileList.add(info);
+                    SpineFileInfo previous = files.put(info.skeletonUri, info);
+                    if (previous != null && previous.getSelectedVersion() != null) {
+                        info.selectVersion(previous.getSelectedVersion());
+                    }
                 }
-                adapter.setItems(fileList);
+                adapter.refresh();
                 updateEmptyView();
                 if (found.isEmpty()) {
                     Toast.makeText(this, "No Spine files found in selected folder", Toast.LENGTH_SHORT).show();
@@ -186,22 +199,24 @@ public class MainActivity extends AppCompatActivity
                     Toast.makeText(this, "Found " + found.size() + " Spine skeleton(s)", Toast.LENGTH_SHORT).show();
                 }
             });
-        }).start();
+        });
     }
 
     private void openSingleFile(Uri uri) {
-        new Thread(() -> {
+        scanner.execute(() -> {
             SpineFileDetector.DetectionResult result = SpineFileDetector.detect(this, uri);
             String name = getFileNameFromUri(uri);
-            SpineFileInfo info = new SpineFileInfo(uri, null, name, result.isBinaryFormat);
-            info.detectedVersion = result.detectedVersion;
-            info.selectedVersion = result.detectedVersion;
-            info.rawVersionString = result.rawVersionString;
+            SpineFileInfo info = new SpineFileInfo(uri, null, null, name, result.isBinaryFormat, 0, result);
             runOnUiThread(() -> {
-                // Open preview directly
-                openPreview(info);
+                if (!isDestroyed() && !isFinishing()) openPreview(info);
             });
-        }).start();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        scanner.shutdownNow();
+        super.onDestroy();
     }
 
     private void handleIncomingIntent(Intent intent) {
@@ -218,25 +233,15 @@ public class MainActivity extends AppCompatActivity
     }
 
     @Override
-    public void onVersionChangeClick(SpineFileInfo info, int position) {
-        showVersionPicker(info, position);
+    public void onVersionChangeClick(SpineFileInfo info) {
+        showVersionPicker(info);
     }
 
     private void openPreview(SpineFileInfo info) {
-        Intent intent = new Intent(this, SpinePreviewActivity.class);
-        intent.putExtra(SpinePreviewActivity.EXTRA_SKELETON_URI, info.skeletonUri.toString());
-        if (info.atlasUri != null)
-            intent.putExtra(SpinePreviewActivity.EXTRA_ATLAS_URI, info.atlasUri.toString());
-        intent.putExtra(SpinePreviewActivity.EXTRA_VERSION, info.getEffectiveVersion().name());
-        intent.putExtra(SpinePreviewActivity.EXTRA_NAME, info.name);
-        if (!info.siblingUris.isEmpty()) {
-            intent.putParcelableArrayListExtra(SpinePreviewActivity.EXTRA_TEXTURE_URIS,
-                new java.util.ArrayList<>(info.siblingUris));
-        }
-        startActivity(intent);
+        startActivity(SpinePreviewActivity.intentFor(this, info));
     }
 
-    private void showVersionPicker(SpineFileInfo info, int position) {
+    private void showVersionPicker(SpineFileInfo info) {
         SpineVersion[] versions = SpineVersion.values();
         String[] labels = new String[versions.length];
         int currentIdx = 0;
@@ -248,8 +253,11 @@ public class MainActivity extends AppCompatActivity
         new AlertDialog.Builder(this)
                 .setTitle("Select Runtime Version for: " + info.name)
                 .setSingleChoiceItems(labels, currentIdx, (dialog, which) -> {
-                    info.selectedVersion = versions[which];
-                    adapter.notifyItemChanged(position);
+                    SpineFileInfo current = files.get(info.skeletonUri);
+                    if (current != null) {
+                        current.selectVersion(versions[which]);
+                        adapter.versionChanged(current);
+                    }
                     dialog.dismiss();
                 })
                 .setNegativeButton("Cancel", null)
@@ -257,7 +265,7 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void updateEmptyView() {
-        if (fileList.isEmpty()) {
+        if (files.isEmpty() && pendingScans == 0) {
             emptyView.setVisibility(View.VISIBLE);
             recyclerView.setVisibility(View.GONE);
         } else {
