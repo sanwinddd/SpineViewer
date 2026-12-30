@@ -1,22 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-
-    <item
-        android:id="@+id/action_search"
-        android:title="Search"
-        android:icon="@android:drawable/ic_menu_search"
-        app:showAsAction="ifRoom|collapseActionView"
-        app:actionViewClass="androidx.appcompat.widget.SearchView" />
-
-    <item
-        android:id="@+id/action_open_file"
-        android:title="Open File…"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_clear"
-        android:title="Clear List"
-        app:showAsAction="never" />
-
+    <item android:id="@+id/action_help" android:title="@string/help"
+        android:icon="@drawable/ic_help" app:showAsAction="always" />
+    <item android:id="@+id/action_open_file" android:title="@string/open_file" />
+    <item android:id="@+id/action_demo" android:title="@string/sample" />
+    <item android:id="@+id/action_clear" android:title="@string/clear_list" />
 </menu>

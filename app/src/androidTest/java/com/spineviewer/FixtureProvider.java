@@ -60,6 +60,7 @@ public class FixtureProvider extends ContentProvider {
         queries.incrementAndGet();
         MatrixCursor cursor = new MatrixCursor(projection);
         String folder = DocumentsContract.getDocumentId(uri);
+        if ("denied".equals(folder)) throw new SecurityException("No permission to list this folder");
         if ("nested".equals(folder)) {
             cursor.newRow().add(Document.COLUMN_DOCUMENT_ID, "sub")
                     .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);

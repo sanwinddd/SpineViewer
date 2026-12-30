@@ -1,0 +1,482 @@
+{
+  "skeleton": {"spine": "3.8.99", "x": -250, "y": -175, "width": 500, "height": 350},
+  "bones": [
+    {"name": "root"},
+    {"name": "body", "parent": "root", "x": 31, "y": 9, "rotation": 12.724, "length": 63.561},
+    {"name": "tail", "parent": "body", "x": -71.239, "y": 6.859, "rotation": 143.986, "length": 164.396},
+    {"name": "rearFar", "parent": "body", "x": -49.496, "y": -10.353, "rotation": -111.021, "length": 48.508},
+    {"name": "foreFar", "parent": "body", "x": 57.079, "y": -24.165, "rotation": -57.065, "length": 61.522},
+    {"name": "bib", "parent": "body", "x": 63.561, "y": 0, "rotation": 29.414, "length": 28.32},
+    {"name": "hip", "parent": "body", "x": -60.068, "y": 6.387, "rotation": -141.241, "length": 62.626},
+    {"name": "shoulder", "parent": "body", "x": 55.349, "y": -22.749, "rotation": -41.264, "length": 64.885},
+    {"name": "head", "parent": "body", "x": 88.23, "y": 13.908, "rotation": -14.33, "length": 107.042},
+    {"name": "rearFarFoot", "parent": "rearFar", "x": 48.508, "y": 0, "rotation": -32.738, "length": 71.589},
+    {"name": "foreFarFoot", "parent": "foreFar", "x": 61.522, "y": 0, "rotation": 11.941, "length": 61.587},
+    {"name": "hock", "parent": "hip", "x": 62.626, "y": 0, "rotation": -27.623, "length": 56.859},
+    {"name": "forePaw", "parent": "shoulder", "x": 64.885, "y": 0, "rotation": 30.471, "length": 89.051},
+    {"name": "rearPaw", "parent": "hock", "x": 56.859, "y": 0, "rotation": 10.389, "length": 56.859}
+  ],
+  "slots": [
+    {"name": "tail", "bone": "tail", "attachment": "tail"},
+    {"name": "rearFar", "bone": "rearFar", "attachment": "rearFar"},
+    {"name": "rearFarFoot", "bone": "rearFarFoot", "attachment": "rearFarFoot"},
+    {"name": "foreFar", "bone": "foreFar", "attachment": "foreFar"},
+    {"name": "foreFarFoot", "bone": "foreFarFoot", "attachment": "foreFarFoot"},
+    {"name": "body", "bone": "body", "attachment": "body"},
+    {"name": "bib", "bone": "bib", "attachment": "bib"},
+    {"name": "hip", "bone": "hip", "attachment": "hip"},
+    {"name": "hock", "bone": "hock", "attachment": "hock"},
+    {"name": "rearPaw", "bone": "rearPaw", "attachment": "rearPaw"},
+    {"name": "shoulder", "bone": "shoulder", "attachment": "shoulder"},
+    {"name": "forePaw", "bone": "forePaw", "attachment": "forePaw"},
+    {"name": "head", "bone": "head", "attachment": "head"}
+  ],
+  "skins": [
+    {
+      "name": "Ember",
+      "attachments": {
+        "tail": {"tail": {"path": "Ember-tail", "x": 97.94, "y": 8.954, "width": 235, "height": 145, "rotation": -156.71}},
+        "rearFar": {"rearFar": {"path": "Ember-rearFar", "x": 22.904, "y": 2.329, "width": 74, "height": 92, "rotation": 98.297}},
+        "rearFarFoot": {"rearFarFoot": {"path": "Ember-rearFarFoot", "x": 34.53, "y": 2.214, "width": 82, "height": 89, "rotation": 131.035}},
+        "foreFar": {"foreFar": {"path": "Ember-foreFar", "x": 28.258, "y": -2.446, "width": 89, "height": 85, "rotation": 44.341}},
+        "foreFarFoot": {"foreFarFoot": {"path": "Ember-foreFarFoot", "x": 29.909, "y": -2.338, "width": 86, "height": 66, "rotation": 32.4}},
+        "body": {"body": {"path": "Ember-body", "x": -1.479, "y": -4.279, "width": 209, "height": 125, "rotation": -12.724}},
+        "bib": {"bib": {"path": "Ember-bib", "x": 7.186, "y": -9.199, "width": 123, "height": 154, "rotation": -42.138}},
+        "hip": {"hip": {"path": "Ember-hip", "x": 23.585, "y": 0.878, "width": 108, "height": 110, "rotation": 128.517}},
+        "hock": {"hock": {"path": "Ember-hock", "x": 27.207, "y": 2.181, "width": 90, "height": 60, "rotation": 156.14}},
+        "rearPaw": {"rearPaw": {"path": "Ember-rearPaw", "x": 21.219, "y": 0.07, "width": 99, "height": 68, "rotation": 145.751}},
+        "shoulder": {"shoulder": {"path": "Ember-shoulder", "x": 28.25, "y": -1.711, "width": 112, "height": 90, "rotation": 28.54}},
+        "forePaw": {"forePaw": {"path": "Ember-forePaw", "x": 46.041, "y": 0.449, "width": 132, "height": 64, "rotation": -1.931}},
+        "head": {"head": {"path": "Ember-head", "x": 42.549, "y": 16.699, "width": 192, "height": 151, "rotation": 1.606}}
+      }
+    },
+    {
+      "name": "Glacier",
+      "attachments": {
+        "tail": {"tail": {"path": "Glacier-tail", "x": 97.94, "y": 8.954, "width": 235, "height": 145, "rotation": -156.71}},
+        "rearFar": {"rearFar": {"path": "Glacier-rearFar", "x": 22.904, "y": 2.329, "width": 74, "height": 92, "rotation": 98.297}},
+        "rearFarFoot": {"rearFarFoot": {"path": "Glacier-rearFarFoot", "x": 34.53, "y": 2.214, "width": 82, "height": 89, "rotation": 131.035}},
+        "foreFar": {"foreFar": {"path": "Glacier-foreFar", "x": 28.258, "y": -2.446, "width": 89, "height": 85, "rotation": 44.341}},
+        "foreFarFoot": {"foreFarFoot": {"path": "Glacier-foreFarFoot", "x": 29.909, "y": -2.338, "width": 86, "height": 66, "rotation": 32.4}},
+        "body": {"body": {"path": "Glacier-body", "x": -1.479, "y": -4.279, "width": 209, "height": 125, "rotation": -12.724}},
+        "bib": {"bib": {"path": "Glacier-bib", "x": 7.186, "y": -9.199, "width": 123, "height": 154, "rotation": -42.138}},
+        "hip": {"hip": {"path": "Glacier-hip", "x": 23.585, "y": 0.878, "width": 108, "height": 110, "rotation": 128.517}},
+        "hock": {"hock": {"path": "Glacier-hock", "x": 27.207, "y": 2.181, "width": 90, "height": 60, "rotation": 156.14}},
+        "rearPaw": {"rearPaw": {"path": "Glacier-rearPaw", "x": 21.219, "y": 0.07, "width": 99, "height": 68, "rotation": 145.751}},
+        "shoulder": {"shoulder": {"path": "Glacier-shoulder", "x": 28.25, "y": -1.711, "width": 112, "height": 90, "rotation": 28.54}},
+        "forePaw": {"forePaw": {"path": "Glacier-forePaw", "x": 46.041, "y": 0.449, "width": 132, "height": 64, "rotation": -1.931}},
+        "head": {"head": {"path": "Glacier-head", "x": 42.549, "y": 16.699, "width": 192, "height": 151, "rotation": 1.606}}
+      }
+    },
+    {
+      "name": "Orchid",
+      "attachments": {
+        "tail": {"tail": {"path": "Orchid-tail", "x": 97.94, "y": 8.954, "width": 235, "height": 145, "rotation": -156.71}},
+        "rearFar": {"rearFar": {"path": "Orchid-rearFar", "x": 22.904, "y": 2.329, "width": 74, "height": 92, "rotation": 98.297}},
+        "rearFarFoot": {"rearFarFoot": {"path": "Orchid-rearFarFoot", "x": 34.53, "y": 2.214, "width": 82, "height": 89, "rotation": 131.035}},
+        "foreFar": {"foreFar": {"path": "Orchid-foreFar", "x": 28.258, "y": -2.446, "width": 89, "height": 85, "rotation": 44.341}},
+        "foreFarFoot": {"foreFarFoot": {"path": "Orchid-foreFarFoot", "x": 29.909, "y": -2.338, "width": 86, "height": 66, "rotation": 32.4}},
+        "body": {"body": {"path": "Orchid-body", "x": -1.479, "y": -4.279, "width": 209, "height": 125, "rotation": -12.724}},
+        "bib": {"bib": {"path": "Orchid-bib", "x": 7.186, "y": -9.199, "width": 123, "height": 154, "rotation": -42.138}},
+        "hip": {"hip": {"path": "Orchid-hip", "x": 23.585, "y": 0.878, "width": 108, "height": 110, "rotation": 128.517}},
+        "hock": {"hock": {"path": "Orchid-hock", "x": 27.207, "y": 2.181, "width": 90, "height": 60, "rotation": 156.14}},
+        "rearPaw": {"rearPaw": {"path": "Orchid-rearPaw", "x": 21.219, "y": 0.07, "width": 99, "height": 68, "rotation": 145.751}},
+        "shoulder": {"shoulder": {"path": "Orchid-shoulder", "x": 28.25, "y": -1.711, "width": 112, "height": 90, "rotation": 28.54}},
+        "forePaw": {"forePaw": {"path": "Orchid-forePaw", "x": 46.041, "y": 0.449, "width": 132, "height": 64, "rotation": -1.931}},
+        "head": {"head": {"path": "Orchid-head", "x": 42.549, "y": 16.699, "width": 192, "height": 151, "rotation": 1.606}}
+      }
+    }
+  ],
+  "animations": {
+    "Run": {
+      "bones": {
+        "body": {
+          "translate": [
+            {"time": 0, "y": 2},
+            {"time": 0.115, "y": -4},
+            {"time": 0.23, "y": -19},
+            {"time": 0.345, "y": -8},
+            {"time": 0.46, "y": 0},
+            {"time": 0.575, "y": 12},
+            {"time": 0.69, "y": 24},
+            {"time": 0.805, "y": 19},
+            {"time": 0.92, "y": 2}
+          ],
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": -5},
+            {"time": 0.23, "angle": -8},
+            {"time": 0.345, "angle": -2},
+            {"time": 0.46, "angle": 3},
+            {"time": 0.575, "angle": 6},
+            {"time": 0.69, "angle": 8},
+            {"time": 0.805, "angle": 4},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "head": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": 4},
+            {"time": 0.23, "angle": 6},
+            {"time": 0.345, "angle": 0},
+            {"time": 0.46, "angle": -4},
+            {"time": 0.575, "angle": -5},
+            {"time": 0.69, "angle": -6},
+            {"time": 0.805, "angle": -2},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "tail": {
+          "rotate": [
+            {"time": 0, "angle": -6},
+            {"time": 0.115, "angle": -10},
+            {"time": 0.23, "angle": 0},
+            {"time": 0.345, "angle": 7},
+            {"time": 0.46, "angle": 15},
+            {"time": 0.575, "angle": 6},
+            {"time": 0.69, "angle": -2},
+            {"time": 0.805, "angle": -6},
+            {"time": 0.92, "angle": -6}
+          ]
+        },
+        "shoulder": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": -22},
+            {"time": 0.23, "angle": -58},
+            {"time": 0.345, "angle": -100},
+            {"time": 0.46, "angle": -110},
+            {"time": 0.575, "angle": -93},
+            {"time": 0.69, "angle": -54},
+            {"time": 0.805, "angle": -9},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "forePaw": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": 0},
+            {"time": 0.23, "angle": -16},
+            {"time": 0.345, "angle": -10},
+            {"time": 0.46, "angle": -8},
+            {"time": 0.575, "angle": 35},
+            {"time": 0.69, "angle": 30},
+            {"time": 0.805, "angle": 8},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "foreFar": {
+          "rotate": [
+            {"time": 0, "angle": -55},
+            {"time": 0.115, "angle": -95},
+            {"time": 0.23, "angle": -92},
+            {"time": 0.345, "angle": -58},
+            {"time": 0.46, "angle": -16},
+            {"time": 0.575, "angle": 0},
+            {"time": 0.69, "angle": 5},
+            {"time": 0.805, "angle": -21},
+            {"time": 0.92, "angle": -55}
+          ]
+        },
+        "foreFarFoot": {
+          "rotate": [
+            {"time": 0, "angle": 15},
+            {"time": 0.115, "angle": 1},
+            {"time": 0.23, "angle": 28},
+            {"time": 0.345, "angle": 17},
+            {"time": 0.46, "angle": 10},
+            {"time": 0.575, "angle": 6},
+            {"time": 0.69, "angle": 1},
+            {"time": 0.805, "angle": 0},
+            {"time": 0.92, "angle": 15}
+          ]
+        },
+        "hip": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": 21},
+            {"time": 0.23, "angle": 52},
+            {"time": 0.345, "angle": 80},
+            {"time": 0.46, "angle": 91},
+            {"time": 0.575, "angle": 52},
+            {"time": 0.69, "angle": 12},
+            {"time": 0.805, "angle": -7},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "hock": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": -4},
+            {"time": 0.23, "angle": -16},
+            {"time": 0.345, "angle": -27},
+            {"time": 0.46, "angle": -23},
+            {"time": 0.575, "angle": 6},
+            {"time": 0.69, "angle": 18},
+            {"time": 0.805, "angle": 7},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "rearPaw": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.115, "angle": -5},
+            {"time": 0.23, "angle": 6},
+            {"time": 0.345, "angle": 7},
+            {"time": 0.46, "angle": -4},
+            {"time": 0.575, "angle": 8},
+            {"time": 0.69, "angle": 5},
+            {"time": 0.805, "angle": 1},
+            {"time": 0.92, "angle": 0}
+          ]
+        },
+        "rearFar": {
+          "rotate": [
+            {"time": 0, "angle": 35},
+            {"time": 0.115, "angle": 55},
+            {"time": 0.23, "angle": 29},
+            {"time": 0.345, "angle": -5},
+            {"time": 0.46, "angle": -42},
+            {"time": 0.575, "angle": -46},
+            {"time": 0.69, "angle": -29},
+            {"time": 0.805, "angle": -2},
+            {"time": 0.92, "angle": 35}
+          ]
+        },
+        "rearFarFoot": {
+          "rotate": [
+            {"time": 0, "angle": -9},
+            {"time": 0.115, "angle": -23},
+            {"time": 0.23, "angle": 9},
+            {"time": 0.345, "angle": 12},
+            {"time": 0.46, "angle": -4},
+            {"time": 0.575, "angle": -9},
+            {"time": 0.69, "angle": -12},
+            {"time": 0.805, "angle": -3},
+            {"time": 0.92, "angle": -9}
+          ]
+        }
+      }
+    },
+    "Idle": {
+      "bones": {
+        "body": {
+          "translate": [{"time": 0, "y": 1}, {"time": 0.85, "y": 3}, {"time": 1.7, "y": 1}, {"time": 2.55, "y": -2}, {"time": 3.4, "y": 1}],
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.85, "angle": 1},
+            {"time": 1.7, "angle": 0},
+            {"time": 2.55, "angle": -1},
+            {"time": 3.4, "angle": 0}
+          ]
+        },
+        "shoulder": {"rotate": [{"time": null, "angle": -56}]},
+        "forePaw": {"rotate": [{"time": null, "angle": -24}]},
+        "foreFar": {"rotate": [{"time": null, "angle": -24}]},
+        "foreFarFoot": {"rotate": [{"time": null, "angle": -8}]},
+        "hip": {"rotate": [{"time": null, "angle": 50}]},
+        "hock": {"rotate": [{"time": null, "angle": -19}]},
+        "rearPaw": {"rotate": [{"time": null, "angle": 40}]},
+        "rearFar": {"rotate": [{"time": null, "angle": 16}]},
+        "rearFarFoot": {"rotate": [{"time": null, "angle": 5}]},
+        "head": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.85, "angle": 5},
+            {"time": 1.7, "angle": 3},
+            {"time": 2.55, "angle": -5},
+            {"time": 3.4, "angle": 0}
+          ]
+        },
+        "tail": {
+          "rotate": [
+            {"time": 0, "angle": 3},
+            {"time": 0.85, "angle": 13},
+            {"time": 1.7, "angle": 6},
+            {"time": 2.55, "angle": -9},
+            {"time": 3.4, "angle": 3}
+          ]
+        },
+        "bib": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.85, "angle": -1},
+            {"time": 1.7, "angle": 0},
+            {"time": 2.55, "angle": 1},
+            {"time": 3.4, "angle": 0}
+          ]
+        }
+      }
+    },
+    "Leap": {
+      "bones": {
+        "body": {
+          "translate": [
+            {"time": 0, "y": -22},
+            {"time": 0.15, "y": -30},
+            {"time": 0.3, "y": -25},
+            {"time": 0.45, "y": 14},
+            {"time": 0.6, "y": 57},
+            {"time": 0.75, "y": 77},
+            {"time": 0.9, "y": 88},
+            {"time": 1.05, "y": 77},
+            {"time": 1.2, "y": 54},
+            {"time": 1.35, "y": 13},
+            {"time": 1.5, "y": -22},
+            {"time": 1.65, "y": -34},
+            {"time": 1.8, "y": -22}
+          ],
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.15, "angle": -5},
+            {"time": 0.3, "angle": 3},
+            {"time": 0.45, "angle": 15},
+            {"time": 0.6, "angle": 17},
+            {"time": 0.75, "angle": 12},
+            {"time": 0.9, "angle": 0},
+            {"time": 1.05, "angle": -9},
+            {"time": 1.2, "angle": -15},
+            {"time": 1.35, "angle": -9},
+            {"time": 1.5, "angle": 0},
+            {"time": 1.65, "angle": 2},
+            {"time": 1.8, "angle": 0}
+          ]
+        },
+        "head": {
+          "rotate": [
+            {"time": 0, "angle": 0},
+            {"time": 0.15, "angle": 4},
+            {"time": 0.3, "angle": 11},
+            {"time": 0.45, "angle": 0},
+            {"time": 0.6, "angle": -16},
+            {"time": 0.75, "angle": -10},
+            {"time": 0.9, "angle": -4},
+            {"time": 1.05, "angle": 7},
+            {"time": 1.2, "angle": 5},
+            {"time": 1.35, "angle": 0},
+            {"time": 1.5, "angle": 5},
+            {"time": 1.65, "angle": 1},
+            {"time": 1.8, "angle": 0}
+          ]
+        },
+        "tail": {
+          "rotate": [
+            {"time": 0, "angle": 10},
+            {"time": 0.15, "angle": -5},
+            {"time": 0.3, "angle": 9},
+            {"time": 0.45, "angle": 22},
+            {"time": 0.6, "angle": 15},
+            {"time": 0.75, "angle": -7},
+            {"time": 0.9, "angle": -8},
+            {"time": 1.05, "angle": -12},
+            {"time": 1.2, "angle": -20},
+            {"time": 1.35, "angle": -25},
+            {"time": 1.5, "angle": -10},
+            {"time": 1.65, "angle": 10},
+            {"time": 1.8, "angle": 10}
+          ]
+        },
+        "shoulder": {
+          "rotate": [
+            {"time": 0, "angle": -56},
+            {"time": 0.3, "angle": -79},
+            {"time": 0.6, "angle": 0},
+            {"time": 0.9, "angle": 8},
+            {"time": 1.2, "angle": -8},
+            {"time": 1.5, "angle": -67},
+            {"time": 1.8, "angle": -56}
+          ]
+        },
+        "forePaw": {
+          "rotate": [
+            {"time": 0, "angle": -24},
+            {"time": 0.3, "angle": 6},
+            {"time": 0.6, "angle": -8},
+            {"time": 0.9, "angle": -2},
+            {"time": 1.2, "angle": -11},
+            {"time": 1.5, "angle": -8},
+            {"time": 1.8, "angle": -24}
+          ]
+        },
+        "foreFar": {
+          "rotate": [
+            {"time": 0, "angle": -24},
+            {"time": 0.3, "angle": -56},
+            {"time": 0.6, "angle": -30},
+            {"time": 0.9, "angle": -8},
+            {"time": 1.2, "angle": -4},
+            {"time": 1.5, "angle": -44},
+            {"time": 1.8, "angle": -24}
+          ]
+        },
+        "foreFarFoot": {
+          "rotate": [
+            {"time": 0, "angle": -8},
+            {"time": 0.3, "angle": 8},
+            {"time": 0.6, "angle": -3},
+            {"time": 0.9, "angle": 4},
+            {"time": 1.2, "angle": 4},
+            {"time": 1.5, "angle": -3},
+            {"time": 1.8, "angle": -8}
+          ]
+        },
+        "hip": {
+          "rotate": [
+            {"time": 0, "angle": 50},
+            {"time": 0.3, "angle": 72},
+            {"time": 0.6, "angle": 12},
+            {"time": 0.9, "angle": 0},
+            {"time": 1.2, "angle": 23},
+            {"time": 1.5, "angle": 70},
+            {"time": 1.8, "angle": 50}
+          ]
+        },
+        "hock": {
+          "rotate": [
+            {"time": 0, "angle": -19},
+            {"time": 0.3, "angle": -31},
+            {"time": 0.6, "angle": -2},
+            {"time": 0.9, "angle": 3},
+            {"time": 1.2, "angle": 14},
+            {"time": 1.5, "angle": -12},
+            {"time": 1.8, "angle": -19}
+          ]
+        },
+        "rearPaw": {
+          "rotate": [
+            {"time": 0, "angle": 40},
+            {"time": 0.3, "angle": 29},
+            {"time": 0.6, "angle": 4},
+            {"time": 0.9, "angle": 0},
+            {"time": 1.2, "angle": 3},
+            {"time": 1.5, "angle": 27},
+            {"time": 1.8, "angle": 40}
+          ]
+        },
+        "rearFar": {
+          "rotate": [
+            {"time": 0, "angle": 16},
+            {"time": 0.3, "angle": 27},
+            {"time": 0.6, "angle": -27},
+            {"time": 0.9, "angle": -39},
+            {"time": 1.2, "angle": -11},
+            {"time": 1.5, "angle": 40},
+            {"time": 1.8, "angle": 16}
+          ]
+        },
+        "rearFarFoot": {
+          "rotate": [
+            {"time": 0, "angle": 5},
+            {"time": 0.3, "angle": -12},
+            {"time": 0.6, "angle": -9},
+            {"time": 0.9, "angle": -8},
+            {"time": 1.2, "angle": 12},
+            {"time": 1.5, "angle": -11},
+            {"time": 1.8, "angle": 5}
+          ]
+        }
+      }
+    }
+  }
+}

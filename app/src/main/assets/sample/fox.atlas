@@ -1,0 +1,81 @@
+fox.png
+size: 2048,1892
+filter: Linear,Linear
+Ember-tail
+  bounds: 6,6,470,290
+Ember-rearFar
+  bounds: 486,6,148,184
+Ember-rearFarFoot
+  bounds: 644,6,164,178
+Ember-foreFar
+  bounds: 818,6,178,170
+Ember-foreFarFoot
+  bounds: 1006,6,172,132
+Ember-body
+  bounds: 1188,6,418,250
+Ember-bib
+  bounds: 1616,6,246,308
+Ember-hip
+  bounds: 6,324,216,220
+Ember-hock
+  bounds: 232,324,180,120
+Ember-rearPaw
+  bounds: 422,324,198,136
+Ember-shoulder
+  bounds: 630,324,224,180
+Ember-forePaw
+  bounds: 864,324,264,128
+Ember-head
+  bounds: 1138,324,384,302
+Glacier-tail
+  bounds: 1532,324,470,290
+Glacier-rearFar
+  bounds: 6,636,148,184
+Glacier-rearFarFoot
+  bounds: 164,636,164,178
+Glacier-foreFar
+  bounds: 338,636,178,170
+Glacier-foreFarFoot
+  bounds: 526,636,172,132
+Glacier-body
+  bounds: 708,636,418,250
+Glacier-bib
+  bounds: 1136,636,246,308
+Glacier-hip
+  bounds: 1392,636,216,220
+Glacier-hock
+  bounds: 1618,636,180,120
+Glacier-rearPaw
+  bounds: 1808,636,198,136
+Glacier-shoulder
+  bounds: 6,954,224,180
+Glacier-forePaw
+  bounds: 240,954,264,128
+Glacier-head
+  bounds: 514,954,384,302
+Orchid-tail
+  bounds: 908,954,470,290
+Orchid-rearFar
+  bounds: 1388,954,148,184
+Orchid-rearFarFoot
+  bounds: 1546,954,164,178
+Orchid-foreFar
+  bounds: 1720,954,178,170
+Orchid-foreFarFoot
+  bounds: 6,1266,172,132
+Orchid-body
+  bounds: 188,1266,418,250
+Orchid-bib
+  bounds: 616,1266,246,308
+Orchid-hip
+  bounds: 872,1266,216,220
+Orchid-hock
+  bounds: 1098,1266,180,120
+Orchid-rearPaw
+  bounds: 1288,1266,198,136
+Orchid-shoulder
+  bounds: 1496,1266,224,180
+Orchid-forePaw
+  bounds: 1730,1266,264,128
+Orchid-head
+  bounds: 6,1584,384,302

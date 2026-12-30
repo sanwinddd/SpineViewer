@@ -1,285 +1,222 @@
 package com.spineviewer.ui;
 
-import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.SearchView;
-import androidx.appcompat.widget.Toolbar;
-import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.GridLayoutManager;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.spineviewer.R;
-import com.spineviewer.spine.SpineFileDetector;
+import com.spineviewer.databinding.ActivityMainBinding;
 import com.spineviewer.spine.SpineFileInfo;
 import com.spineviewer.spine.SpineVersion;
-import com.spineviewer.utils.FileScanner;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-public class MainActivity extends AppCompatActivity
-        implements SpineFileAdapter.OnFileClickListener {
-
-    private RecyclerView recyclerView;
+public class MainActivity extends AppCompatActivity implements SpineFileAdapter.OnFileClickListener {
+    private static final String SELECTED_FILE = "selectedFile";
+    private ActivityMainBinding ui;
+    private LibraryViewModel library;
     private SpineFileAdapter adapter;
-    private View emptyView;
-    private View loadingView;
-    private final Map<Uri, SpineFileInfo> files = new LinkedHashMap<>();
-    private ExecutorService scanner = Executors.newSingleThreadExecutor();
-    private int pendingScans;
+    private Uri selectedFile;
+    private Menu menu;
 
-    private ActivityResultLauncher<Uri> folderPickerLauncher;
-    private ActivityResultLauncher<String[]> permissionLauncher;
-    private ActivityResultLauncher<String> filePicker;
+    // The system picker grants read access to the chosen tree, including its atlas and textures.
+    private final ActivityResultLauncher<Uri> folderPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocumentTree(), tree -> {
+                Uri selected = selectedFile;
+                selectedFile = null;
+                if (tree != null) library.scan(tree, selected);
+            });
+    private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) openSingleFile(uri);
+            });
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ui = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(ui.getRoot());
+        ViewerUi.inset(this, ui.getRoot());
+        setSupportActionBar(ui.toolbar);
+        getSupportActionBar().setDisplayShowTitleEnabled(false);
+        ui.toolbar.setOverflowIcon(AppCompatResources.getDrawable(this, R.drawable.ic_more));
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+        library = new ViewModelProvider(this).get(LibraryViewModel.class);
+        adapter = new SpineFileAdapter(library.files.values(), this);
+        int columns = Math.max(1, getResources().getConfiguration().screenWidthDp / 360);
+        ui.recyclerView.setLayoutManager(new GridLayoutManager(this, columns));
+        ui.recyclerView.setAdapter(adapter);
 
-        recyclerView = findViewById(R.id.recycler_view);
-        emptyView = findViewById(R.id.empty_view);
-        loadingView = findViewById(R.id.loading_view);
-
-        adapter = new SpineFileAdapter(files.values(), this);
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setAdapter(adapter);
-
-        // FAB to open folder picker
-        FloatingActionButton fab = findViewById(R.id.fab_open);
-        fab.setOnClickListener(v -> openFolderPicker());
-
-        // Register folder picker
-        folderPickerLauncher = registerForActivityResult(
-                new ActivityResultContracts.OpenDocumentTree(),
-                uri -> {
-                    if (uri != null) {
-                        getContentResolver().takePersistableUriPermission(uri,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        scanFolder(uri);
-                    }
-                });
-
-        // Register file picker (for single file open)
-        filePicker = registerForActivityResult(
-                new ActivityResultContracts.GetContent(),
-                uri -> {
-                    if (uri != null) {
-                        openSingleFile(uri);
-                    }
-                });
-
-        // Permission launcher
-        permissionLauncher = registerForActivityResult(
-                new ActivityResultContracts.RequestMultiplePermissions(),
-                result -> {
-                    boolean granted = true;
-                    for (Boolean v : result.values()) {
-                        if (!v) { granted = false; break; }
-                    }
-                    if (granted) openFolderPicker();
-                    else Toast.makeText(this, "Storage permission needed to browse files", Toast.LENGTH_LONG).show();
-                });
-
-        // Handle intent (file opened from another app)
-        handleIncomingIntent(getIntent());
-
-        updateEmptyView();
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_main, menu);
-
-        MenuItem searchItem = menu.findItem(R.id.action_search);
-        SearchView searchView = (SearchView) searchItem.getActionView();
-        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
-            @Override
-            public boolean onQueryTextSubmit(String query) { return false; }
-            @Override
-            public boolean onQueryTextChange(String newText) {
-                adapter.filter(newText);
-                return true;
+        ui.openFolder.setOnClickListener(v -> chooseFolder(null));
+        ui.fabOpen.setOnClickListener(v -> chooseFolder(null));
+        ui.stopScan.setOnClickListener(v -> library.cancelScan());
+        ui.tryDemo.setOnClickListener(v -> openDemo());
+        ui.clearSearch.setOnClickListener(v -> ui.search.setText(""));
+        ui.resetSearch.setOnClickListener(v -> {
+            ui.search.setText("");
+            hideKeyboard();
+        });
+        ui.search.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            hideKeyboard();
+            return true;
+        });
+        ui.search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable text) {
+                adapter.filter(text.toString());
+                updateResults();
+                ui.recyclerView.scrollToPosition(0);
             }
         });
+
+        library.status.observe(this, status -> {
+            if (status != LibraryViewModel.Status.SCANNING) adapter.refresh();
+            updateViews();
+            if (status == LibraryViewModel.Status.FAILED) {
+                Toast.makeText(this, R.string.scan_error, Toast.LENGTH_LONG).show();
+            } else if (status == LibraryViewModel.Status.EMPTY && !library.files.isEmpty()) {
+                Toast.makeText(this, R.string.no_files, Toast.LENGTH_SHORT).show();
+            } else if (library.takeUnmatched()) {
+                Toast.makeText(this, R.string.file_not_found, Toast.LENGTH_LONG).show();
+            }
+            SpineFileInfo selected = library.takePreview();
+            if (selected != null) onFileClick(selected);
+        });
+        if (state != null) {
+            String uri = state.getString(SELECTED_FILE);
+            if (uri != null) selectedFile = Uri.parse(uri);
+        } else if (getIntent().getData() != null) {
+            openSingleFile(getIntent().getData());
+        }
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
+        if (selectedFile != null) state.putString(SELECTED_FILE, selectedFile.toString());
+        super.onSaveInstanceState(state);
+    }
+
+    private void hideKeyboard() {
+        ui.search.clearFocus();
+        WindowCompat.getInsetsController(getWindow(), ui.search).hide(WindowInsetsCompat.Type.ime());
+    }
+
+    @Override public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        this.menu = menu;
+        updateViews();
         return true;
     }
 
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_open_file) {
-            filePicker.launch("*/*");
-            return true;
-        }
-        if (item.getItemId() == R.id.action_clear) {
-            if (pendingScans > 0) {
-                scanner.shutdownNow();
-                scanner = Executors.newSingleThreadExecutor();
-                pendingScans = 0;
-                loadingView.setVisibility(View.GONE);
-            }
-            files.clear();
-            adapter.refresh();
-            updateEmptyView();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    private void openFolderPicker() {
-        if (needsPermissions()) {
-            requestPermissions();
-            return;
-        }
-        folderPickerLauncher.launch(null);
-    }
-
-    private boolean needsPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return false;
-        return ContextCompat.checkSelfPermission(this,
-                Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
-    }
-
-    private void requestPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(new String[]{
-                    Manifest.permission.READ_MEDIA_IMAGES
-            });
+    @Override public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_help) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.help)
+                    .setMessage(R.string.help_message).setPositiveButton(R.string.got_it, null).show();
+        } else if (id == R.id.action_open_file) {
+            filePicker.launch(new String[]{"*/*"});
+        } else if (id == R.id.action_demo) {
+            openDemo();
+        } else if (id == R.id.action_clear) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.clear_title)
+                    .setMessage(R.string.clear_message).setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.clear, (d, w) -> {
+                        hideKeyboard();
+                        ui.search.setText("");
+                        library.clearLibrary();
+                    }).show();
         } else {
-            permissionLauncher.launch(new String[]{
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-            });
+            return super.onOptionsItemSelected(item);
+        }
+        return true;
+    }
+
+    private void updateViews() {
+        boolean hasFiles = !library.files.isEmpty();
+        boolean scanning = library.status.getValue() == LibraryViewModel.Status.SCANNING;
+        boolean emptyScan = library.status.getValue() == LibraryViewModel.Status.EMPTY;
+        ui.loadingView.setVisibility(scanning ? View.VISIBLE : View.GONE);
+        ui.emptyView.setVisibility(!scanning && !hasFiles ? View.VISIBLE : View.GONE);
+        ui.emptyTitle.setText(emptyScan ? R.string.no_files : R.string.welcome_title);
+        ui.emptyBody.setText(emptyScan ? R.string.no_files_body : R.string.welcome_body);
+        ui.libraryView.setVisibility(hasFiles ? View.VISIBLE : View.GONE);
+        updateResults();
+        if (menu != null) {
+            menu.findItem(R.id.action_clear).setVisible(hasFiles);
+            menu.findItem(R.id.action_demo).setVisible(hasFiles);
+            menu.findItem(R.id.action_open_file).setEnabled(!scanning);
         }
     }
 
-    private void scanFolder(Uri treeUri) {
-        pendingScans++;
-        loadingView.setVisibility(View.VISIBLE);
-        emptyView.setVisibility(View.GONE);
+    private void updateResults() {
+        boolean noMatches = adapter.getItemCount() == 0;
+        boolean scanning = library.status.getValue() == LibraryViewModel.Status.SCANNING;
+        ui.fabOpen.setVisibility(!noMatches && !scanning ? View.VISIBLE : View.GONE);
+        ui.recyclerView.setVisibility(noMatches ? View.GONE : View.VISIBLE);
+        ui.noResults.setVisibility(noMatches ? View.VISIBLE : View.GONE);
+        ui.clearSearch.setVisibility(ui.search.length() > 0 ? View.VISIBLE : View.GONE);
+        ui.count.setText(getString(R.string.result_count, adapter.getItemCount()));
+    }
 
-        ExecutorService queue = scanner;
-        queue.execute(() -> {
-            List<SpineFileInfo> found = FileScanner.scanForSpineFiles(this, treeUri);
-            runOnUiThread(() -> {
-                // A clear may have cancelled the scan after its result was posted.
-                if (queue.isShutdown() || isFinishing()) return;
-                if (--pendingScans == 0) loadingView.setVisibility(View.GONE);
-                for (SpineFileInfo info : found) {
-                    SpineFileInfo previous = files.put(info.skeletonUri, info);
-                    if (previous != null && previous.getSelectedVersion() != null) {
-                        info.selectVersion(previous.getSelectedVersion());
-                    }
-                }
-                adapter.refresh();
-                updateEmptyView();
-                if (found.isEmpty()) {
-                    Toast.makeText(this, "No Spine files found in selected folder", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Found " + found.size() + " Spine skeleton(s)", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
+    private void chooseFolder(Uri file) {
+        selectedFile = file;
+        folderPicker.launch(file);
     }
 
     private void openSingleFile(Uri uri) {
-        scanner.execute(() -> {
-            SpineFileDetector.DetectionResult result = SpineFileDetector.detect(this, uri);
-            String name = getFileNameFromUri(uri);
-            SpineFileInfo info = new SpineFileInfo(uri, null, null, name, result.isBinaryFormat, 0, result);
-            runOnUiThread(() -> {
-                if (!isDestroyed() && !isFinishing()) openPreview(info);
-            });
-        });
-    }
-
-    @Override
-    protected void onDestroy() {
-        scanner.shutdownNow();
-        super.onDestroy();
-    }
-
-    private void handleIncomingIntent(Intent intent) {
-        if (intent == null) return;
-        Uri data = intent.getData();
-        if (data != null) {
-            openSingleFile(data);
+        SpineFileInfo known = LibraryViewModel.find(uri, library.files.values());
+        if (known != null) {
+            onFileClick(known);
+            return;
         }
+        // A single document grant does not permit opening sibling textures.
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.select_folder)
+                .setMessage(R.string.single_file_help)
+                .setPositiveButton(R.string.select_folder, (d, w) ->
+                        chooseFolder("content".equals(uri.getScheme()) ? uri : null))
+                .setNegativeButton(R.string.cancel, null).show();
     }
 
-    @Override
-    public void onFileClick(SpineFileInfo info) {
-        openPreview(info);
+    private void openDemo() {
+        startActivity(SpinePreviewActivity.demoIntent(this));
     }
 
-    @Override
-    public void onVersionChangeClick(SpineFileInfo info) {
-        showVersionPicker(info);
-    }
-
-    private void openPreview(SpineFileInfo info) {
+    @Override public void onFileClick(SpineFileInfo info) {
+        hideKeyboard();
+        if (!info.hasAtlas()) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.missing_title)
+                    .setMessage(getString(R.string.missing_help, info.name))
+                    .setPositiveButton(R.string.select_folder, (d, w) -> chooseFolder(info.skeletonUri))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
         startActivity(SpinePreviewActivity.intentFor(this, info));
     }
 
-    private void showVersionPicker(SpineFileInfo info) {
-        SpineVersion[] versions = SpineVersion.values();
-        String[] labels = new String[versions.length];
-        int currentIdx = 0;
-        for (int i = 0; i < versions.length; i++) {
-            labels[i] = "Spine " + versions[i].getDisplayName();
-            if (versions[i] == info.getEffectiveVersion()) currentIdx = i;
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle("Select Runtime Version for: " + info.name)
-                .setSingleChoiceItems(labels, currentIdx, (dialog, which) -> {
-                    SpineFileInfo current = files.get(info.skeletonUri);
-                    if (current != null) {
-                        current.selectVersion(versions[which]);
-                        adapter.versionChanged(current);
-                    }
-                    dialog.dismiss();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void updateEmptyView() {
-        if (files.isEmpty() && pendingScans == 0) {
-            emptyView.setVisibility(View.VISIBLE);
-            recyclerView.setVisibility(View.GONE);
-        } else {
-            emptyView.setVisibility(View.GONE);
-            recyclerView.setVisibility(View.VISIBLE);
-        }
-    }
-
-    private String getFileNameFromUri(Uri uri) {
-        String path = uri.getPath();
-        if (path == null) return "skeleton";
-        int slash = path.lastIndexOf('/');
-        String name = slash >= 0 ? path.substring(slash + 1) : path;
-        int dot = name.lastIndexOf('.');
-        return dot >= 0 ? name.substring(0, dot) : name;
+    @Override public void onVersionChangeClick(SpineFileInfo info) {
+        SpineVersion automatic = info.detectedVersion != null ? info.detectedVersion : SpineVersion.latest();
+        ViewerUi.chooseRuntime(this, info.getSelectedVersion(), automatic, version -> {
+            SpineFileInfo current = library.files.get(info.skeletonUri);
+            if (current == null) return;
+            current.selectVersion(version);
+            adapter.versionChanged(current);
+            updateViews();
+        });
     }
 }

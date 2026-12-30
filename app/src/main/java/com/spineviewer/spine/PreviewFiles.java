@@ -32,6 +32,16 @@ public final class PreviewFiles {
         this.atlas = atlas;
     }
 
+    /** The bundled demo can be opened directly. It never owns a writable cache directory. */
+    public static PreviewFiles sample(FileHandle assets) {
+        return new PreviewFiles(null, assets.child("fox.json"),
+                new TextureAtlasData(assets.child("fox.atlas"), assets, false));
+    }
+
+    boolean isSample() {
+        return directory == null;
+    }
+
     /** Runs off the GL thread. Use the actual atlas parser so region names are never taken for pages. */
     public static PreviewFiles prepare(Context context, Uri skeletonUri, boolean binary,
                                        Uri atlasUri, Uri childrenUri) throws IOException {
@@ -121,6 +131,6 @@ public final class PreviewFiles {
     }
 
     public void delete() {
-        directory.deleteDirectory();
+        if (directory != null) directory.deleteDirectory();
     }
 }

@@ -1,33 +1,58 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.SpineViewer" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/surface</item>
-        <item name="colorPrimaryVariant">@color/surface_variant</item>
-        <item name="colorOnPrimary">@color/text_primary</item>
+    <style name="Theme.SpineViewer" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorPrimaryVariant">@color/accent_tint</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
         <item name="colorSecondary">@color/accent</item>
-        <item name="colorOnSecondary">@color/bg_dark</item>
+        <item name="colorOnSecondary">@color/on_accent</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorBackground">@color/bg_primary</item>
         <item name="android:windowBackground">@color/bg_primary</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="materialAlertDialogTheme">@style/ViewerDialog</item>
     </style>
 
-    <style name="Theme.SpineViewer.Preview" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="android:colorBackground">@color/bg_dark</item>
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">#00000000</item>
-        <item name="android:windowTranslucentNavigation">true</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="Theme.SpineViewer.Preview" parent="Theme.SpineViewer">
+        <item name="android:windowBackground">@color/stage</item>
     </style>
 
-    <style name="PreviewIconButton">
-        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
-        <item name="android:tint">@android:color/white</item>
+    <style name="ViewerDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/ChoiceDialog</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/DialogTitle</item>
+        <item name="shapeAppearanceOverlay">@style/DialogCorners</item>
+        <item name="colorPrimary">@color/accent</item>
     </style>
-
+    <style name="DialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <!-- The libGDX activity uses the platform inflater, so the choice indicators must
+         also work without AppCompat's automatic widget substitutions. -->
+    <style name="ChoiceDialog" parent="MaterialAlertDialog.MaterialComponents">
+        <item name="singleChoiceItemLayout">@layout/dialog_single_choice</item>
+        <item name="multiChoiceItemLayout">@layout/dialog_multi_choice</item>
+    </style>
+    <style name="ChoiceItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:checkMarkTint">@color/choice</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+    <style name="DialogCorners" parent="">
+        <item name="cornerSize">20dp</item>
+    </style>
 </resources>

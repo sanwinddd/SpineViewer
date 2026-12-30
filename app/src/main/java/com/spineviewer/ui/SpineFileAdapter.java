@@ -1,12 +1,15 @@
 package com.spineviewer.ui;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.AdapterListUpdateCallback;
 import androidx.recyclerview.widget.BatchingListUpdateCallback;
 import androidx.recyclerview.widget.RecyclerView;
@@ -76,6 +79,7 @@ public class SpineFileAdapter extends RecyclerView.Adapter<SpineFileAdapter.View
 
     private static boolean sameRow(SpineFileInfo first, SpineFileInfo second) {
         return first.name.equals(second.name) && first.isBinary == second.isBinary
+                && first.fileSizeBytes == second.fileSizeBytes
                 && first.hasAtlas() == second.hasAtlas() && first.detectedVersion == second.detectedVersion
                 && first.getSelectedVersion() == second.getSelectedVersion()
                 && first.getVersionLabel().equals(second.getVersionLabel());
@@ -119,25 +123,27 @@ public class SpineFileAdapter extends RecyclerView.Adapter<SpineFileAdapter.View
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         SpineFileInfo info = items.get(position);
 
+        Context context = holder.itemView.getContext();
         holder.nameText.setText(info.name);
-        holder.versionText.setText(info.getVersionLabel());
+        String version = info.rawVersionString == null ? context.getString(R.string.unknown)
+                : context.getString(R.string.runtime_label, info.rawVersionString);
+        holder.versionText.setText(info.fileSizeBytes > 0 ? context.getString(R.string.version_size,
+                version, Formatter.formatShortFileSize(context, info.fileSizeBytes)) : version);
 
-        // Format indicator
-        holder.formatBadge.setText(info.isBinary ? "SKEL" : "JSON");
+        int formatColor = context.getColor(info.isBinary ? R.color.binary : R.color.success);
+        holder.formatBadge.setText(info.isBinary ? R.string.format_binary : R.string.format_json);
+        holder.formatBadge.setBackgroundResource(info.isBinary ? R.drawable.bg_skel : R.drawable.bg_json);
+        holder.formatBadge.setTextColor(formatColor);
+        holder.formatBadge.setCompoundDrawablesRelativeWithIntrinsicBounds(0,
+                info.isBinary ? R.drawable.ic_rig : R.drawable.ic_code, 0, 0);
+        TextViewCompat.setCompoundDrawableTintList(holder.formatBadge, ColorStateList.valueOf(formatColor));
 
-        // Atlas indicator
-        holder.atlasStatus.setText(info.hasAtlas() ? "✓ Atlas" : "⚠ No atlas");
-
-        // Version detection confidence
-        if (info.detectedVersion == null) {
-            holder.detectionBadge.setVisibility(View.VISIBLE);
-            holder.detectionBadge.setText("? Auto-detect failed");
-        } else if (info.getSelectedVersion() != null && info.getSelectedVersion() != info.detectedVersion) {
-            holder.detectionBadge.setVisibility(View.VISIBLE);
-            holder.detectionBadge.setText("⚙ Manual: " + info.getSelectedVersion().getDisplayName());
-        } else {
-            holder.detectionBadge.setVisibility(View.GONE);
-        }
+        holder.atlasStatus.setText(info.hasAtlas() ? R.string.atlas_ready : R.string.missing_atlas);
+        holder.atlasStatus.setTextColor(context.getColor(info.hasAtlas() ? R.color.success : R.color.warning));
+        String runtime = info.getEffectiveVersion().getDisplayName();
+        holder.changeVersionBtn.setText(context.getString(R.string.version_badge, runtime));
+        holder.changeVersionBtn.setContentDescription(context.getString(R.string.runtime_for, info.name, runtime));
+        holder.detectionBadge.setVisibility(info.getSelectedVersion() == null ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -147,7 +153,7 @@ public class SpineFileAdapter extends RecyclerView.Adapter<SpineFileAdapter.View
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         TextView nameText, versionText, formatBadge, atlasStatus, detectionBadge;
-        ImageButton changeVersionBtn;
+        TextView changeVersionBtn;
 
         ViewHolder(View v) {
             super(v);

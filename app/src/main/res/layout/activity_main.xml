@@ -1,106 +1,264 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/library_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    <com.google.android.material.appbar.AppBarLayout
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="@color/surface"
-            app:title="Spine Viewer"
-            app:titleTextColor="@color/text_primary"
-            app:layout_scrollFlags="scroll|enterAlways" />
-
-    </com.google.android.material.appbar.AppBarLayout>
+        android:layout_height="wrap_content"
+        android:minHeight="64dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="4dp"
+        app:contentInsetStart="0dp"
+        app:contentInsetEnd="0dp">
+        <TextView
+            style="@style/TitleText"
+            app:drawableStartCompat="@drawable/ic_fox"
+            android:drawablePadding="9dp"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="22sp"
+            android:text="@string/app_name" />
+    </androidx.appcompat.widget.Toolbar>
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <!-- File list -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recycler_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingBottom="80dp"
-            android:clipToPadding="false" />
-
-        <!-- Empty state -->
-        <LinearLayout
+        <ScrollView
             android:id="@+id/empty_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="32dp"
-            android:visibility="visible">
+            android:fillViewport="true"
+            android:overScrollMode="ifContentScrolls">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                style="@style/WelcomeLayout"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/empty_icon"
-                android:textSize="64sp"
-                android:layout_marginBottom="16dp" />
+                android:gravity="center"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:paddingBottom="30dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/empty_title"
-                android:textSize="20sp"
-                android:textColor="@color/text_primary"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
+                <ImageView
+                    style="@style/WelcomeArt"
+                    android:layout_height="220dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/fox_rig" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/empty_body"
-                android:textSize="14sp"
-                android:textColor="@color/text_secondary"
-                android:gravity="center" />
+                <LinearLayout
+                    style="@style/WelcomeContent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp">
 
-        </LinearLayout>
+                    <TextView
+                        android:id="@+id/empty_title"
+                        style="@style/TitleText"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:text="@string/welcome_title" />
 
-        <!-- Loading indicator -->
+                    <TextView
+                        android:id="@+id/empty_body"
+                        style="@style/BodyText"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:maxWidth="290dp"
+                        android:textSize="15sp"
+                        android:text="@string/welcome_body" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/open_folder"
+                        style="@style/ActionButton"
+                        android:layout_marginTop="28dp"
+                        android:text="@string/open_folder"
+                        app:icon="@drawable/ic_folder" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/try_demo"
+                        style="@style/ActionButton.Secondary"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/sample"
+                        app:icon="@drawable/ic_play" />
+
+                    <TextView
+                        style="@style/BodyText"
+                        android:layout_marginTop="24dp"
+                        android:textSize="12sp"
+                        android:letterSpacing="0.04"
+                        android:text="@string/support" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
         <LinearLayout
-            android:id="@+id/loading_view"
+            android:id="@+id/library_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:gravity="center"
             android:visibility="gone">
 
-            <ProgressBar
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginBottom="16dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/scanning"
-                android:textColor="@color/text_secondary" />
+                android:layout_marginLeft="18dp"
+                android:layout_marginRight="18dp"
+                android:layout_marginTop="8dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="2dp"
+                android:background="@drawable/bg_search"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_search"
+                    app:tint="@color/text_secondary" />
+
+                <EditText
+                    android:id="@+id/search"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="52dp"
+                    android:layout_weight="1"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="8dp"
+                    android:background="@null"
+                    android:importantForAutofill="no"
+                    android:hint="@string/search"
+                    android:imeOptions="actionSearch"
+                    android:inputType="textNoSuggestions"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="15sp" />
+
+                <ImageButton
+                    android:id="@+id/clear_search"
+                    style="@style/IconButton"
+                    android:contentDescription="@string/clear_search"
+                    android:src="@drawable/ic_close"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="20dp"
+                android:paddingBottom="12dp">
+                <TextView
+                    style="@style/TitleText"
+                    android:text="@string/skeletons"
+                    android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/count"
+                    style="@style/BodyText"
+                    android:layout_marginStart="10dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:accessibilityLiveRegion="polite" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recycler_view"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:paddingBottom="100dp"
+                android:clipToPadding="false" />
+
+            <ScrollView
+                android:id="@+id/no_results"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+                    <TextView
+                        style="@style/TitleText"
+                        android:textSize="20sp"
+                        android:gravity="center"
+                        android:text="@string/no_results" />
+                    <TextView
+                        style="@style/BodyText"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:text="@string/no_results_body" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/reset_search"
+                        style="@style/ActionButton.Secondary"
+                        android:layout_width="wrap_content"
+                        android:layout_marginTop="20dp"
+                        android:text="@string/clear_search" />
+                </LinearLayout>
+            </ScrollView>
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/fab_open"
+            style="@style/ActionButton"
+            android:layout_width="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="18dp"
+            android:paddingLeft="20dp"
+            android:paddingRight="20dp"
+            android:elevation="6dp"
+            android:text="@string/add_folder"
+            android:visibility="gone"
+            app:icon="@drawable/ic_plus" />
+
+        <LinearLayout
+            android:id="@+id/loading_view"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:elevation="10dp"
+            android:background="@drawable/bg_panel"
+            android:visibility="gone">
+            <ProgressBar
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:indeterminateTint="@color/accent" />
+            <TextView
+                style="@style/BodyText"
+                android:layout_marginStart="14dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/text_primary"
+                android:text="@string/scanning" />
+            <ImageButton
+                android:id="@+id/stop_scan"
+                style="@style/IconButton"
+                android:contentDescription="@string/cancel"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
     </FrameLayout>
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_open"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
-        android:contentDescription="Open folder"
-        app:srcCompat="@android:drawable/ic_menu_add"
-        app:backgroundTint="@color/accent" />
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</LinearLayout>

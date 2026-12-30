@@ -1,28 +1,31 @@
 # SpineViewer for Android
 
-A file manager and animation previewer for [Spine](https://esotericsoftware.com/) skeleton files on Android.
+Open a local [Spine](https://esotericsoftware.com/) project on Android, play its animations and inspect the rig. Try **Ember the fox**, the bundled offline demo, without selecting a folder.
 
-Download the signed APK from [GitHub Releases](https://github.com/sanwinddd/SpineViewer/releases/latest). Android 7.0 or later is required.
+**[Download the signed APK from GitHub Releases](https://github.com/sanwinddd/SpineViewer/releases/latest)** · Android 7.0 or later · English and Simplified Chinese
+
+<p align="center">
+  <img src="docs/home.png" width="31%" alt="SpineViewer home with the folder and demo buttons">
+  <img src="docs/library.png" width="31%" alt="Searchable library showing an available atlas and a missing atlas">
+  <img src="docs/preview.png" width="31%" alt="Animation preview with the bone overlay and playback controls">
+</p>
 
 ## Features
 
-- **Browse folders** using Android Storage Access Framework (no root needed)
-- **Auto-detects Spine version** from `.json` or `.skel` file headers (supports 1.6 → 4.3)
-- **Manual version override** — switch runtime in-app when auto-detection fails or is unavailable (e.g. Spine 1.6/1.7 store no version string)
-- **Interactive preview** with pinch-to-zoom and pan gestures
-- **Animation selector** with prev/next navigation and play/pause
-- **Skin switcher**, including multi-skin combination where the runtime supports it
-- **Animation speed control** (0.1× – 2.0×)
-- **Debug bone overlay** toggle
-- **Error recovery** — if a runtime fails to load (e.g. wrong version, missing atlas, unsupported binary format on older runtimes), prompts you to try another version
+- Open a folder with Android's system picker. The app scans its subfolders and pairs each skeleton with a nearby atlas. It needs no broad storage or media permissions.
+- Search the session library by name or version. Each card shows the file format, size, atlas status and selected runtime. The list and active scan survive rotation.
+- Choose from 14 bundled runtimes spanning Spine 1.6 to 4.3. Override the detected version from a card or switch runtimes inside the preview.
+- Play, pause, step between animations and adjust speed from 0.1× to 2.0×. Select a skin or combine skins where supported.
+- Fit the pose to the available canvas, pan, pinch to zoom and switch between light and dark backgrounds. Inspect the bones or hide the controls for a full-screen view.
+- Pausing stops continuous rendering. Controls and gestures still request individual frames, and changing runtimes reuses the uploaded textures.
 
 ## Supported Spine Versions
 
 | Runtime | Notes |
 |---------|-------|
-| 1.6     | No version string in file; binary (`.skel`) supported |
-| 1.7     | No version string in file; binary (`.skel`) supported |
-| 2.0     | Version string introduced; binary supported |
+| 1.6     | Binary supported, no version string |
+| 1.7     | Binary supported, no version string |
+| 2.0     | Binary supported, version string introduced |
 | 2.1     | JSON only — no `SkeletonBinary` in this runtime |
 | 3.1     | JSON only — no `SkeletonBinary` in this runtime |
 | 3.4     | Binary supported |
@@ -35,19 +38,19 @@ Download the signed APK from [GitHub Releases](https://github.com/sanwinddd/Spin
 | 4.2     | Physics constraints (`Skeleton.Physics`) |
 | 4.3     | Physics constraints (top-level `Physics`), renamed pose APIs (`setupPose`/`setupPoseSlots`) |
 
-Versions 2.1 and 3.1 only support the JSON skeleton format in their original runtime; opening a `.skel` file with those versions selected will prompt you to pick a different runtime.
+Spine 2.1 and 3.1 support JSON only. Older exports may omit the version, especially 1.6 and 1.7. Choose the matching runtime manually for these files.
 
-## How to Use
+## How to use
 
-1. Tap **+** → select a folder containing `.json` or `.skel` files
-2. The app scans for skeleton files and automatically pairs them with `.atlas` files
-3. Detected version is shown on each card
-4. Tap a card to open the preview
-5. In preview, tap the version badge to manually switch runtime if needed
+1. Tap **Try the demo** to explore the controls, or **Open folder** to choose your project directory. To open a single file from another app, grant access to its folder when prompted so SpineViewer can read the atlas and textures.
+2. Tap a skeleton to start the preview. Use the version badge if you need another runtime. The **Missing atlas** prompt lets you rescan after adding the missing files.
+3. Drag to pan, pinch to zoom and double-tap to fit the current pose. Tap the speed value to reset it to 1.0×. The top-right button hides and restores the controls.
+4. Use **Add folder** to include another project. **Clear library** stops scanning and removes entries from the current session. Your project files stay on the device.
 
-## File Layout
+## File layout
 
-Each skeleton needs:
+Keep the skeleton, atlas and referenced texture images together. The scanner recognizes `.json`, `.skel` and `.skel.bytes`.
+
 ```
 my_animation/
 ├── skeleton.json   (or skeleton.skel)
@@ -57,34 +60,29 @@ my_animation/
 
 ## Building
 
-Requirements: Android Studio (current stable), JDK 17, Android SDK 35.
+Use JDK 17 and Android SDK 35. Set `ANDROID_HOME` or put `sdk.dir` in `local.properties`.
 
 ```bash
-# In Android Studio: File > Open > SpineViewer
-# Or on command line (after setting sdk.dir in local.properties):
+# Build the debug APK from the repository root
 bash gradlew assembleDebug
 
 # JVM tests (header detection, atlas lookup and runtime compatibility)
-bash gradlew testDebugUnitTest
+bash gradlew testDebugUnitTest lintDebug
 
 # With an Android 7.0+ emulator or device connected
 bash gradlew connectedDebugAndroidTest
 ```
 
-Gradle version: **8.13**
-AGP version: **8.7.3**
-libGDX version: **1.13.0**
-Min SDK: **24** (Android 7.0)
-Target SDK: **35**
+The project uses Gradle **8.13**, Android Gradle Plugin **8.7.3** and libGDX **1.13.0**. It targets API 35 and supports API 24 or later.
 
-The Android tests use a synthetic 40-file document tree with opaque IDs. They check that scanning queries the directory once, opening a preview reads only the selected skeleton, atlas and two texture pages, and switching runtimes reuses the uploaded textures. They also exercise paused controls and playback.
+JVM tests check pose bounds and bone coordinates across all 14 runtimes, plus the animation and skin combinations in the demo. The Android tests use a synthetic 40-file document tree with opaque IDs. They check that scanning queries the directory once, opening a preview reads only the selected skeleton, atlas and two texture pages, and switching runtimes reuses the uploaded textures. They also exercise library search, scan cancellation, playback, paused controls and the demo skin picker.
 
 ## Architecture
 
 ```
 app/src/main/java/com/spineviewer/
 ├── spine/
-│   ├── SpineVersion.java          — enum: V1_6 … V4_3 (14 versions)
+│   ├── SpineVersion.java          — V1_6 … V4_3 (14 versions)
 │   ├── SpineFileDetector.java     — reads version from JSON/binary header
 │   ├── SpineFileInfo.java         — metadata for a skeleton + atlas pair
 │   ├── PreviewFiles.java          — prepares only the selected files off the GL thread
@@ -92,6 +90,7 @@ app/src/main/java/com/spineviewer/
 │   ├── SpineViewerEngine.java     — GL session, camera, playback and runtime switching
 │   ├── SpineEngineFactory.java    — creates the right engine per version
 │   ├── engines/
+│   │   ├── BoneOverlay.java          — screen-scaled bones and joints
 │   │   ├── AbstractSpineEngine.java  — runtime-specific loading, pose and drawing interface
 │   │   ├── SpineEngine16.java        — Spine 1.6 runtime
 │   │   ├── SpineEngine17.java        — Spine 1.7 runtime
@@ -110,6 +109,8 @@ app/src/main/java/com/spineviewer/
 │   └── runtime/
 │       ├── v16/ … v43/            — verbatim spine-libgdx sources, re-packaged per version
 ├── ui/
+│   ├── LibraryViewModel.java      — session library and cancellable scan
+│   ├── ViewerUi.java              — insets and runtime selection
 │   ├── MainActivity.java          — folder browser + file list
 │   ├── SpineFileAdapter.java      — RecyclerView adapter
 │   └── SpinePreviewActivity.java  — GL preview (extends AndroidApplication)

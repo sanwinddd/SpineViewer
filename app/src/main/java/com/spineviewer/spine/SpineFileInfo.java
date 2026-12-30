@@ -56,7 +56,8 @@ public class SpineFileInfo {
     }
 
     public boolean matches(String normalizedQuery) {
-        return searchName.contains(normalizedQuery) || searchVersion.contains(normalizedQuery);
+        return searchName.contains(normalizedQuery) || searchVersion.contains(normalizedQuery)
+                || (rawVersionString == null && getEffectiveVersion().getDisplayName().contains(normalizedQuery));
     }
 
     public boolean hasAtlas() { return atlasUri != null; }

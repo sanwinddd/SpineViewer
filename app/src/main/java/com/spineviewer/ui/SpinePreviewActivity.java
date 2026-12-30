@@ -1,25 +1,32 @@
 package com.spineviewer.ui;
 
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.TooltipCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.spineviewer.R;
+import com.spineviewer.databinding.ActivitySpinePreviewBinding;
 import com.spineviewer.spine.PreviewFiles;
 import com.spineviewer.spine.SpineFileInfo;
 import com.spineviewer.spine.SpineVersion;
@@ -28,179 +35,259 @@ import com.spineviewer.spine.SpineViewerEngine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
-/**
- * Full-screen Spine animation preview.
- * Extends AndroidApplication to host the libGDX GL view.
- */
-public class SpinePreviewActivity extends AndroidApplication
-        implements SpineViewerEngine.StateListener {
-
+public class SpinePreviewActivity extends AndroidApplication implements SpineViewerEngine.StateListener {
     private static final String EXTRA_SKELETON_URI = "skeleton_uri";
-    private static final String EXTRA_ATLAS_URI    = "atlas_uri";
-    private static final String EXTRA_VERSION      = "version";
-    private static final String EXTRA_BINARY       = "binary";
+    private static final String EXTRA_ATLAS_URI = "atlas_uri";
+    private static final String EXTRA_VERSION = "version";
+    private static final String EXTRA_BINARY = "binary";
     private static final String EXTRA_CHILDREN_URI = "children_uri";
+    private static final String EXTRA_NAME = "name";
+    private static final String EXTRA_SAMPLE = "sample";
 
+    private ActivitySpinePreviewBinding ui;
     private SpineViewerEngine engine;
-
-    // UI
-    private View controlPanel;
-    private Spinner spinnerAnimation;
-    private android.widget.Button btnSkin;
-    private SeekBar seekTimeScale;
-    private TextView tvTimeScale, tvStatus, tvVersion;
-    private ImageButton btnTogglePanel, btnResetCamera, btnShowBones;
-    private ImageButton btnPause, btnPrev, btnNext, btnChangeVersion;
-
-    // Touch
-    private ScaleGestureDetector scaleDetector;
-    private float lastTouchX, lastTouchY;
-    private boolean panelVisible = true;
-    private boolean showBones = false;
-
-    // State
-    private SpineVersion currentVersion;
     private Thread loader;
     private PreviewFiles files;
+    private SpineVersion currentVersion;
+    private boolean sample;
     private boolean paused;
+    private boolean lightBackground;
+    private boolean panelVisible = true;
     private List<String> animations;
     private List<String> skins;
-    private int currentAnimIdx = 0;
+    private int currentAnimIdx;
     private boolean[] selectedSkins;
 
     static Intent intentFor(Context context, SpineFileInfo info) {
-        Intent intent = new Intent(context, SpinePreviewActivity.class);
-        intent.putExtra(EXTRA_SKELETON_URI, info.skeletonUri.toString());
-        if (info.atlasUri != null)
-            intent.putExtra(EXTRA_ATLAS_URI, info.atlasUri.toString());
-        intent.putExtra(EXTRA_VERSION, info.getEffectiveVersion().name());
-        intent.putExtra(EXTRA_BINARY, info.isBinary);
-        if (info.childrenUri != null) {
-            intent.putExtra(EXTRA_CHILDREN_URI, info.childrenUri.toString());
-        }
+        Intent intent = new Intent(context, SpinePreviewActivity.class)
+                .putExtra(EXTRA_SKELETON_URI, info.skeletonUri.toString())
+                .putExtra(EXTRA_NAME, info.name)
+                .putExtra(EXTRA_VERSION, info.getEffectiveVersion().name())
+                .putExtra(EXTRA_BINARY, info.isBinary);
+        if (info.atlasUri != null) intent.putExtra(EXTRA_ATLAS_URI, info.atlasUri.toString());
+        if (info.childrenUri != null) intent.putExtra(EXTRA_CHILDREN_URI, info.childrenUri.toString());
         return intent;
     }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        // Set our custom layout (which includes the GL container + UI overlay)
-        setContentView(R.layout.activity_spine_preview);
+    static Intent demoIntent(Context context) {
+        return new Intent(context, SpinePreviewActivity.class)
+                .putExtra(EXTRA_SAMPLE, true)
+                .putExtra(EXTRA_VERSION, SpineVersion.V3_8.name());
+    }
 
-        String versionName = getIntent().getStringExtra(EXTRA_VERSION);
-        currentVersion = versionName != null ? SpineVersion.valueOf(versionName) : SpineVersion.latest();
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ui = ActivitySpinePreviewBinding.inflate(getLayoutInflater());
+        sample = getIntent().getBooleanExtra(EXTRA_SAMPLE, false);
+        String version = getIntent().getStringExtra(EXTRA_VERSION);
+        currentVersion = version == null ? SpineVersion.latest() : SpineVersion.valueOf(version);
         engine = new SpineViewerEngine(this);
-        bindViews();
         createGlView();
+        ViewerUi.inset(this, ui.getRoot());
+        bindControls();
+        layoutDock(getResources().getConfiguration());
         loadVersion(currentVersion);
     }
 
-    private void bindViews() {
-        controlPanel     = findViewById(R.id.control_panel);
-        spinnerAnimation = findViewById(R.id.spinner_animation);
-        btnSkin          = findViewById(R.id.spinner_skin);
-        seekTimeScale    = findViewById(R.id.seek_time_scale);
-        tvTimeScale      = findViewById(R.id.tv_time_scale);
-        tvStatus         = findViewById(R.id.tv_status);
-        tvVersion        = findViewById(R.id.tv_version_badge);
-        btnTogglePanel   = findViewById(R.id.btn_toggle_panel);
-        btnResetCamera   = findViewById(R.id.btn_reset_camera);
-        btnShowBones     = findViewById(R.id.btn_show_bones);
-        btnPause         = findViewById(R.id.btn_pause);
-        btnPrev          = findViewById(R.id.btn_prev_anim);
-        btnNext          = findViewById(R.id.btn_next_anim);
-        btnChangeVersion = findViewById(R.id.btn_change_version);
-
-        tvVersion.setText("v" + currentVersion.getDisplayName());
-        tvStatus.setText("Loading…");
-
-        seekTimeScale.setMax(19);
-        seekTimeScale.setProgress(9);
-        tvTimeScale.setText("1.0×");
-        seekTimeScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-                float scale = (p + 1) / 10f;
-                tvTimeScale.setText(String.format(Locale.getDefault(), "%.1f×", scale));
-                postRunnable(() -> engine.setTimeScale(scale));
-            }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
+    private void bindControls() {
+        ui.tvTitle.setText(sample ? getString(R.string.sample_name) : getIntent().getStringExtra(EXTRA_NAME));
+        ui.btnBack.setOnClickListener(v -> finish());
+        ui.btnTogglePanel.setOnClickListener(v -> togglePanel());
+        ui.btnResetCamera.setOnClickListener(v -> postRunnable(engine::resetCamera));
+        ui.btnShowBones.setOnClickListener(v -> {
+            boolean enabled = !v.isSelected();
+            v.setSelected(enabled);
+            describe(v, enabled ? R.string.hide_bones : R.string.show_bones);
+            postRunnable(() -> engine.setShowBones(enabled));
         });
-
-        btnTogglePanel.setOnClickListener(v -> {
-            panelVisible = !panelVisible;
-            controlPanel.setVisibility(panelVisible ? View.VISIBLE : View.GONE);
+        ui.btnBackground.setOnClickListener(v -> {
+            lightBackground = !lightBackground;
+            boolean light = lightBackground;
+            v.setSelected(light);
+            postRunnable(() -> engine.setLightBackground(light));
+            updateSystemBars();
         });
-
-        btnResetCamera.setOnClickListener(v -> postRunnable(engine::resetCamera));
-
-        btnShowBones.setOnClickListener(v -> {
-            showBones = !showBones;
-            boolean show = showBones;
-            postRunnable(() -> engine.setShowBones(show));
-            btnShowBones.setAlpha(showBones ? 1.0f : 0.4f);
-        });
-
-        btnPause.setOnClickListener(v -> {
+        if (sample) {
+            ui.btnChangeVersion.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+            ui.btnChangeVersion.setClickable(false);
+            ui.btnChangeVersion.setFocusable(false);
+        } else {
+            ui.btnChangeVersion.setOnClickListener(v -> showVersionPicker());
+        }
+        ui.btnPause.setImageTintList(ColorStateList.valueOf(getColor(R.color.on_accent)));
+        ui.btnPause.setOnClickListener(v -> {
             paused = !paused;
             boolean pause = paused;
             postRunnable(() -> engine.setPaused(pause));
-            btnPause.setImageResource(paused
-                    ? android.R.drawable.ic_media_play
-                    : android.R.drawable.ic_media_pause);
+            ui.btnPause.setImageResource(paused ? R.drawable.ic_play : R.drawable.ic_pause);
+            describe(v, paused ? R.string.play : R.string.pause);
         });
-
-        btnPrev.setOnClickListener(v -> stepAnimation(-1));
-        btnNext.setOnClickListener(v -> stepAnimation(1));
-
-        btnChangeVersion.setOnClickListener(v -> showVersionPicker());
-
-        ImageButton btnBack = findViewById(R.id.btn_back);
-        if (btnBack != null) btnBack.setOnClickListener(v -> finish());
-
-        spinnerAnimation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (animations == null || pos == currentAnimIdx || pos < 0 || pos >= animations.size()) return;
-                selectAnimation(pos);
+        ui.btnPrevAnim.setOnClickListener(v -> stepAnimation(-1));
+        ui.btnNextAnim.setOnClickListener(v -> stepAnimation(1));
+        ui.spinnerAnimation.setOnClickListener(v -> showAnimationPicker());
+        ui.spinnerSkin.setOnClickListener(v -> showSkinPicker());
+        ui.tvTimeScale.setOnClickListener(v -> ui.seekTimeScale.setProgress(9));
+        updateSpeed(1f);
+        ui.seekTimeScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                float scale = (progress + 1) / 10f;
+                updateSpeed(scale);
+                postRunnable(() -> engine.setTimeScale(scale));
             }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
+        for (View button : new View[]{ui.btnBack, ui.btnTogglePanel, ui.btnResetCamera, ui.btnShowBones,
+                ui.btnBackground, ui.btnPause, ui.btnPrevAnim, ui.btnNextAnim}) {
+            TooltipCompat.setTooltipText(button, button.getContentDescription());
+        }
+        ui.stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateStage());
+        ui.stageTools.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateStage());
+    }
 
-        btnSkin.setOnClickListener(v -> showSkinPicker());
+    private void describe(View button, int description) {
+        button.setContentDescription(getString(description));
+        TooltipCompat.setTooltipText(button, button.getContentDescription());
+    }
 
-        // Pinch-to-zoom
-        scaleDetector = new ScaleGestureDetector(this,
+    private void updateSpeed(float speed) {
+        String formatted = getString(R.string.time_scale, speed);
+        ui.tvTimeScale.setText(formatted);
+        ui.tvTimeScale.setContentDescription(getString(R.string.reset_speed, formatted));
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        layoutDock(configuration);
+    }
+
+    // The GL activity survives rotation, so its existing views must adapt in place.
+    private void layoutDock(Configuration config) {
+        boolean landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
+        boolean wide = config.screenWidthDp >= 600 || (landscape && config.screenWidthDp >= 480);
+        boolean compact = wide && config.screenHeightDp < 340;
+        ui.labelAnimation.setVisibility(compact ? View.GONE : View.VISIBLE);
+        ui.labelSkin.setVisibility(compact ? View.GONE : View.VISIBLE);
+        ui.controlPanel.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        int gap = wide ? 0 : Math.round(7 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < ui.controlPanel.getChildCount(); i++) {
+            View row = ui.controlPanel.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) row.getLayoutParams();
+            lp.width = wide ? 0 : LinearLayout.LayoutParams.MATCH_PARENT;
+            // On small landscape displays keep the speed slider usable beside the buttons.
+            lp.weight = !wide ? 0 : (i == 0 && config.screenWidthDp < 600 ? 0.78f : 1);
+            lp.topMargin = lp.bottomMargin = gap;
+            row.setLayoutParams(lp);
+        }
+        ui.stage.post(this::updateStage);
+    }
+
+    private void updateStage() {
+        if (isFinishing() || isDestroyed() || ui.stage.getWidth() == 0) return;
+        int[] xy = new int[2];
+        ui.stage.getLocationInWindow(xy);
+        boolean compact = ui.stage.getHeight() < 148 * getResources().getDisplayMetrics().density;
+        ui.stageTools.setOrientation(compact ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        int top = panelVisible ? xy[1] : 0;
+        int toolsWidth = ui.stageTools.getMeasuredWidth()
+                + ((FrameLayout.LayoutParams) ui.stageTools.getLayoutParams()).getMarginEnd();
+        boolean rtl = ui.stage.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int left = panelVisible ? xy[0] + (rtl ? toolsWidth : 0) : 0;
+        int width = panelVisible ? ui.stage.getWidth() - toolsWidth : ui.getRoot().getWidth();
+        int height = panelVisible ? ui.stage.getHeight() : ui.getRoot().getHeight();
+        postRunnable(() -> engine.setStage(left, top, width, height));
+    }
+
+    private void togglePanel() {
+        panelVisible = !panelVisible;
+        ui.panels.setVisibility(panelVisible ? View.VISIBLE : View.INVISIBLE);
+        ui.btnTogglePanel.setImageResource(panelVisible ? R.drawable.ic_expand : R.drawable.ic_collapse);
+        ui.btnTogglePanel.setBackgroundResource(panelVisible ? 0 : R.drawable.bg_tool);
+        describe(ui.btnTogglePanel, panelVisible ? R.string.hide_controls : R.string.show_controls);
+        updateSystemBars();
+        ui.stage.post(this::updateStage);
+    }
+
+    private void updateSystemBars() {
+        ui.previewHeader.setBackgroundResource(lightBackground ? R.color.stage_light : R.color.stage);
+        int primary = getColor(lightBackground ? R.color.stage : R.color.text_primary);
+        ui.tvTitle.setTextColor(primary);
+        ui.tvStatus.setTextColor(getColor(lightBackground ? R.color.light_secondary : R.color.text_secondary));
+        ui.btnBack.setImageTintList(ColorStateList.valueOf(primary));
+        ui.btnTogglePanel.setImageTintList(ColorStateList.valueOf(
+                panelVisible ? primary : getColor(R.color.text_primary)));
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), ui.getRoot());
+        bars.setAppearanceLightNavigationBars(lightBackground);
+        bars.setAppearanceLightStatusBars(lightBackground);
+        bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (panelVisible) bars.show(WindowInsetsCompat.Type.systemBars());
+        else bars.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    private void createGlView() {
+        AndroidApplicationConfiguration config = new AndroidApplicationConfiguration();
+        config.numSamples = 2;
+        config.useImmersiveMode = false; // Only the expand button should hide system bars.
+        config.disableAudio = true;
+        config.useAccelerometer = false;
+        config.useCompass = false;
+        View surface = initializeForView(engine, config);
+        setContentView(surface);
+        addContentView(ui.getRoot(), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        ScaleGestureDetector scale = new ScaleGestureDetector(this,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                    @Override public boolean onScale(ScaleGestureDetector d) {
-                        float scale = d.getScaleFactor();
-                        postRunnable(() -> engine.onZoom(scale));
+                    @Override public boolean onScale(ScaleGestureDetector detector) {
+                        float factor = detector.getScaleFactor();
+                        postRunnable(() -> engine.onZoom(factor));
                         return true;
                     }
                 });
+        GestureDetector gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                postRunnable(engine::resetCamera);
+                return true;
+            }
+            @Override public boolean onSingleTapUp(MotionEvent e) { return true; }
+            @Override public boolean onScroll(MotionEvent start, MotionEvent now, float dx, float dy) {
+                if (!scale.isInProgress() && now.getPointerCount() == 1) {
+                    postRunnable(() -> engine.onPan(-dx, -dy));
+                }
+                return true;
+            }
+        });
+        surface.setOnTouchListener((v, event) -> {
+            scale.onTouchEvent(event);
+            boolean handled = gestures.onTouchEvent(event);
+            if (handled && event.getActionMasked() == MotionEvent.ACTION_UP) v.performClick();
+            return true;
+        });
     }
 
     void loadVersion(SpineVersion version) {
         currentVersion = version;
-        tvVersion.setText("v" + version.getDisplayName());
-        tvStatus.setText("Loading…");
-        btnChangeVersion.setEnabled(false);
+        ui.btnChangeVersion.setText(getString(R.string.version_badge, version.getDisplayName()));
+        ui.btnChangeVersion.setContentDescription(sample
+                ? getString(R.string.runtime_label, version.getDisplayName())
+                : getString(R.string.runtime_for, ui.tvTitle.getText(), version.getDisplayName()));
+        ui.tvStatus.setText(R.string.loading);
+        ui.previewProgress.setVisibility(View.VISIBLE);
+        ui.btnChangeVersion.setEnabled(false);
         animations = skins = null;
-        spinnerAnimation.setAdapter(null);
+        updateEnabled();
         if (files != null) {
             postRunnable(() -> engine.load(files, version));
             return;
         }
 
-        Uri skeleton = Uri.parse(getIntent().getStringExtra(EXTRA_SKELETON_URI));
-        String atlas = getIntent().getStringExtra(EXTRA_ATLAS_URI);
-        String children = getIntent().getStringExtra(EXTRA_CHILDREN_URI);
-        boolean binary = getIntent().getBooleanExtra(EXTRA_BINARY, false);
         loader = new Thread(() -> {
             try {
-                PreviewFiles prepared = PreviewFiles.prepare(getApplicationContext(), skeleton, binary,
-                        atlas == null ? null : Uri.parse(atlas), children == null ? null : Uri.parse(children));
+                PreviewFiles prepared = sample ? PreviewFiles.sample(getFiles().internal("sample"))
+                        : PreviewFiles.prepare(getApplicationContext(), uriExtra(EXTRA_SKELETON_URI),
+                            getIntent().getBooleanExtra(EXTRA_BINARY, false),
+                            uriExtra(EXTRA_ATLAS_URI), uriExtra(EXTRA_CHILDREN_URI));
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) {
                         prepared.delete();
@@ -210,173 +297,148 @@ public class SpinePreviewActivity extends AndroidApplication
                     postRunnable(() -> engine.load(prepared, version));
                 });
             } catch (Exception e) {
-                if (!Thread.currentThread().isInterrupted()) onError("Failed to load skeleton: " + e.getMessage());
+                if (!Thread.currentThread().isInterrupted()) onError(e.getMessage());
             }
         }, "Spine file loader");
         loader.start();
     }
 
-    @Override
-    protected void onDestroy() {
+    private Uri uriExtra(String key) {
+        String value = getIntent().getStringExtra(key);
+        return value == null ? null : Uri.parse(value);
+    }
+
+    @Override protected void onDestroy() {
         if (loader != null) loader.interrupt();
         if (files != null) files.delete();
         super.onDestroy();
     }
 
-    private void createGlView() {
-        FrameLayout container = findViewById(R.id.gl_container);
-        AndroidApplicationConfiguration config = new AndroidApplicationConfiguration();
-        config.useGL30 = false;
-        config.numSamples = 2;
-        config.disableAudio = true;
-        config.useAccelerometer = false;
-        config.useCompass = false;
-
-        // initializeForView creates the GL surface; we embed it in our container
-        View glView = initializeForView(engine, config);
-        container.addView(glView, 0,
-                new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT));
-
-        // Touch on GL view
-        glView.setOnTouchListener(this::onGlTouch);
-    }
-
-    private boolean onGlTouch(View v, MotionEvent event) {
-        scaleDetector.onTouchEvent(event);
-        if (!scaleDetector.isInProgress()) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    lastTouchX = event.getX();
-                    lastTouchY = event.getY();
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (event.getPointerCount() == 1) {
-                        float dx = event.getX() - lastTouchX;
-                        float dy = event.getY() - lastTouchY;
-                        postRunnable(() -> engine.onPan(dx, dy));
-                        lastTouchX = event.getX();
-                        lastTouchY = event.getY();
-                    }
-                    break;
-            }
-        }
-        return true;
-    }
-
-    private void stepAnimation(int dir) {
-        if (animations == null || animations.isEmpty()) return;
-        selectAnimation((currentAnimIdx + dir + animations.size()) % animations.size());
-        spinnerAnimation.setSelection(currentAnimIdx);
-    }
-
-    private void selectAnimation(int position) {
-        currentAnimIdx = position;
-        String name = animations.get(position);
-        postRunnable(() -> engine.setAnimation(name));
-    }
-
     private void showVersionPicker() {
-        SpineVersion[] versions = SpineVersion.values();
-        String[] labels = new String[versions.length];
-        int sel = 0;
-        for (int i = 0; i < versions.length; i++) {
-            labels[i] = "Spine " + versions[i].getDisplayName();
-            if (versions[i] == currentVersion) sel = i;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("Switch Runtime Version")
-                .setSingleChoiceItems(labels, sel, (dialog, which) -> {
-                    dialog.dismiss();
-                    if (versions[which] != currentVersion) {
-                        loadVersion(versions[which]);
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        ViewerUi.chooseRuntime(this, currentVersion, null, version -> {
+            if (version != currentVersion || animations == null) loadVersion(version);
+        });
     }
 
-    // ─── StateListener ──────────────────────────────────────────────────────
-
-    @Override
-    public void onLoaded(List<String> animations, List<String> skins, SpineVersion version) {
+    @Override public void onLoaded(List<String> animations, List<String> skins, SpineVersion version) {
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
+            if (isFinishing() || isDestroyed() || version != currentVersion) return;
             this.animations = animations;
             this.skins = skins;
             currentAnimIdx = 0;
             selectedSkins = new boolean[skins.size()];
             if (!skins.isEmpty()) selectedSkins[0] = true;
-            btnChangeVersion.setEnabled(true);
-            tvStatus.setText("✓  " + animations.size() + " animations  •  "
-                    + skins.size() + " skins");
-            tvVersion.setText("v" + version.getDisplayName());
-
-            ArrayAdapter<String> animAdapter = new ArrayAdapter<>(this,
-                    android.R.layout.simple_spinner_item, animations);
-            animAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            spinnerAnimation.setAdapter(animAdapter);
-
-            updateSkinButton(activeSkins());
+            ui.previewProgress.setVisibility(View.GONE);
+            ui.btnChangeVersion.setEnabled(!sample);
+            ui.tvStatus.setText(getString(R.string.counts, quantity(R.plurals.animation_count, animations.size()),
+                    quantity(R.plurals.skin_count, skins.size())));
+            updateEnabled();
         });
     }
 
-    private void showSkinPicker() {
-        if (skins == null || skins.isEmpty()) return;
-        String[] labels = skins.toArray(new String[0]);
-        boolean[] checked = selectedSkins.clone();
+    private String quantity(int resource, int count) {
+        return getResources().getQuantityString(resource, count, count);
+    }
 
-        new AlertDialog.Builder(this)
-                .setTitle("Select Skins (multi-select)")
-                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
-                    checked[which] = isChecked;
+    private void updateEnabled() {
+        int count = animations == null ? 0 : animations.size();
+        int skinCount = skins == null ? 0 : skins.size();
+        ui.btnShowBones.setEnabled(animations != null);
+        ui.btnResetCamera.setEnabled(animations != null);
+        ui.btnPause.setEnabled(count > 0);
+        ui.seekTimeScale.setEnabled(count > 0);
+        ui.tvTimeScale.setEnabled(count > 0);
+        ui.btnPrevAnim.setEnabled(count > 1);
+        ui.btnNextAnim.setEnabled(count > 1);
+        setPicker(ui.spinnerAnimation, R.string.animation, count, count > 0 ? animations.get(0) : null);
+        setPicker(ui.spinnerSkin, R.string.skin, skinCount, skinCount > 0 ? skins.get(0) : null);
+    }
+
+    private void setPicker(TextView picker, int label, int count, String value) {
+        String text = value == null ? getString(R.string.none) : value;
+        picker.setEnabled(count > 1);
+        picker.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, count > 1 ? R.drawable.ic_down : 0, 0);
+        picker.setText(text);
+        picker.setContentDescription(getString(R.string.change_selection, getString(label), text));
+    }
+
+    private void showAnimationPicker() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.select_animation)
+                .setSingleChoiceItems(animations.toArray(new String[0]), currentAnimIdx, (dialog, index) -> {
+                    dialog.dismiss();
+                    selectAnimation(index);
                 })
-                .setPositiveButton("Apply", (dialog, which) -> {
-                    // Ensure at least one skin is selected
-                    boolean anySelected = false;
-                    for (boolean b : checked) if (b) { anySelected = true; break; }
-                    if (!anySelected && checked.length > 0) checked[0] = true;
-                    if (Arrays.equals(selectedSkins, checked)) return;
-                    selectedSkins = checked;
-                    List<String> active = activeSkins();
-                    updateSkinButton(active);
-                    postRunnable(() -> engine.setSkins(active));
-                })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
-    private List<String> activeSkins() {
-        List<String> active = new ArrayList<>();
-        for (int i = 0; i < skins.size(); i++) {
-            if (selectedSkins[i]) active.add(skins.get(i));
-        }
-        return active;
+    private void stepAnimation(int direction) {
+        selectAnimation((currentAnimIdx + direction + animations.size()) % animations.size());
     }
 
-    private void updateSkinButton(List<String> active) {
-        if (active.isEmpty()) {
-            btnSkin.setText("none");
-        } else if (active.size() == 1) {
-            btnSkin.setText(active.get(0));
+    private void selectAnimation(int index) {
+        if (currentAnimIdx == index) return;
+        currentAnimIdx = index;
+        String name = animations.get(index);
+        setPicker(ui.spinnerAnimation, R.string.animation, animations.size(), name);
+        postRunnable(() -> engine.setAnimation(name));
+    }
+
+    AlertDialog showSkinPicker() {
+        String[] names = skins.toArray(new String[0]);
+        boolean[] choices = selectedSkins.clone();
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.select_skins)
+                .setNegativeButton(R.string.cancel, null);
+        if (sample) {
+            // Each colour variant covers every slot, so the sample has one active skin.
+            int current = 0;
+            for (int i = 0; i < choices.length; i++) if (choices[i]) current = i;
+            dialog.setSingleChoiceItems(names, current, (d, index) -> {
+                Arrays.fill(choices, false);
+                choices[index] = true;
+                applySkins(choices);
+                d.dismiss();
+            });
         } else {
-            btnSkin.setText(active.size() + " skins selected");
+            dialog.setMultiChoiceItems(names, choices, (d, index, checked) -> {
+                choices[index] = checked;
+                boolean any = false;
+                for (boolean selected : choices) any |= selected;
+                ((AlertDialog) d).getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(any);
+            }).setPositiveButton(R.string.apply, (d, which) -> applySkins(choices));
         }
+        return dialog.show();
     }
 
-    @Override
-    public void onError(String message) {
+    private void applySkins(boolean[] choices) {
+        if (Arrays.equals(selectedSkins, choices)) return;
+        List<String> active = new ArrayList<>();
+        for (int i = 0; i < choices.length; i++) if (choices[i]) active.add(skins.get(i));
+        if (active.isEmpty()) return;
+        selectedSkins = choices;
+        setPicker(ui.spinnerSkin, R.string.skin, skins.size(),
+                active.size() == 1 ? active.get(0) : quantity(R.plurals.skin_count, active.size()));
+        postRunnable(() -> engine.setSkins(active));
+    }
+
+    @Override public void onError(String message) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            btnChangeVersion.setEnabled(true);
-            tvStatus.setText("⚠ " + message);
-            new AlertDialog.Builder(this)
-                    .setTitle("Load Error — Spine " + currentVersion.getDisplayName())
-                    .setMessage(message + "\n\nTry a different runtime version?")
-                    .setPositiveButton("Switch Version", (d, w) -> showVersionPicker())
-                    .setNegativeButton("Close", (d, w) -> finish())
-                    .show();
+            ui.previewProgress.setVisibility(View.GONE);
+            ui.tvStatus.setText(R.string.preview_error);
+            boolean canChangeRuntime = files != null && !sample;
+            ui.btnChangeVersion.setEnabled(canChangeRuntime);
+            String help = getString(canChangeRuntime ? R.string.version_error : R.string.file_error);
+            MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.preview_error)
+                    .setMessage(message == null ? help : help + "\n\n" + message)
+                    .setNegativeButton(R.string.back, (d, which) -> finish());
+            if (canChangeRuntime) {
+                dialog.setPositiveButton(R.string.change_version, (d, which) -> showVersionPicker());
+            }
+            dialog.show();
         });
     }
 }

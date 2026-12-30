@@ -38,18 +38,18 @@ public final class FileScanner {
             String id = pending.remove(pending.size() - 1);
             if (!visited.add(id)) continue;
             Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, id);
-            scanDirectory(resolver, children, pending, results);
+            scanDirectory(resolver, children, pending, results, visited.size() == 1);
         }
         return results;
     }
 
     private static void scanDirectory(ContentResolver resolver, Uri children, List<String> pending,
-                                      List<SpineFileInfo> results) {
+                                      List<SpineFileInfo> results, boolean root) {
         NavigableMap<String, Uri> atlases = new TreeMap<>();
         List<Candidate> candidates = new ArrayList<>();
         int firstDirectory = pending.size();
         try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null)) {
-            if (cursor == null) return;
+            if (cursor == null) throw new IllegalStateException("Missing directory cursor");
             int idColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID);
             int nameColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME);
             int typeColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE);
@@ -80,6 +80,9 @@ public final class FileScanner {
                 }
             }
         } catch (RuntimeException e) {
+            // An unreadable root should prompt for access. A single unreadable subfolder
+            // should not discard the rest of a valid library.
+            if (root) throw new IllegalStateException("Cannot list the selected folder", e);
             Log.w(TAG, "Cannot list directory", e);
         }
         // Preserve the provider's depth-first order when popping the pending directories.

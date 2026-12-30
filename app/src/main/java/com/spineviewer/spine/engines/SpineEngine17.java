@@ -3,7 +3,8 @@ package com.spineviewer.spine.engines;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.PolygonSpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.Array;
 
 import com.spineviewer.spine.runtime.v17.Animation;
@@ -14,8 +15,9 @@ import com.spineviewer.spine.runtime.v17.SkeletonData;
 import com.spineviewer.spine.runtime.v17.SkeletonJson;
 import com.spineviewer.spine.runtime.v17.SkeletonBinary;
 import com.spineviewer.spine.runtime.v17.SkeletonRenderer;
-import com.spineviewer.spine.runtime.v17.SkeletonRendererDebug;
 import com.spineviewer.spine.runtime.v17.Skin;
+import com.spineviewer.spine.runtime.v17.attachments.RegionAttachment;
+import com.spineviewer.spine.runtime.v17.attachments.MeshAttachment;
 
 import java.util.List;
 
@@ -26,7 +28,6 @@ import java.util.List;
 public class SpineEngine17 extends AbstractSpineEngine {
 
     private SkeletonRenderer skeletonRenderer;
-    private SkeletonRendererDebug debugRenderer;
     private Skeleton skeleton;
     private AnimationState animationState;
 
@@ -70,18 +71,37 @@ public class SpineEngine17 extends AbstractSpineEngine {
     }
 
     @Override
+    public void getBounds(Vector2 offset, Vector2 size, FloatArray scratch) {
+        offset.set(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+        size.set(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY);
+        for (var slot : skeleton.getDrawOrder()) {
+            var attachment = slot.getAttachment();
+            if (attachment instanceof RegionAttachment part) {
+                part.updateWorldVertices(slot, false);
+                includeVertices(offset, size, part.getWorldVertices());
+            } else if (attachment instanceof MeshAttachment part) {
+                part.updateWorldVertices(slot, false);
+                includeVertices(offset, size, part.getWorldVertices());
+            }
+        }
+        size.sub(offset);
+    }
+
+    @Override
     public void draw(PolygonSpriteBatch batch) {
         skeletonRenderer.draw(batch, skeleton);
     }
 
     @Override
-    public void renderDebug(Matrix4 projection) {
-        if (debugRenderer == null) {
-            debugRenderer = new SkeletonRendererDebug();
-            debugRenderer.setBones(true);
+    public void collectBones(FloatArray segments) {
+        var bones = skeleton.getBones();
+        for (int i = 0; i < bones.size; i++) {
+            var bone = bones.get(i);
+            float x = skeleton.getX() + bone.getWorldX();
+            float y = skeleton.getY() + bone.getWorldY();
+            float length = bone.getData().getLength();
+            segments.add(x, y, x + length * bone.getM00(), y + length * bone.getM10());
         }
-        debugRenderer.getShapeRenderer().setProjectionMatrix(projection);
-        debugRenderer.draw(skeleton);
     }
 
     @Override
@@ -118,10 +138,5 @@ public class SpineEngine17 extends AbstractSpineEngine {
         }
         skeleton.setSkin(combined);
         skeleton.setSlotsToSetupPose();
-    }
-
-    @Override
-    public void dispose() {
-        if (debugRenderer != null) debugRenderer.getShapeRenderer().dispose();
     }
 }

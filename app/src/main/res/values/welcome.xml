@@ -1,0 +1,11 @@
+<resources>
+    <style name="WelcomeLayout">
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="WelcomeArt">
+        <item name="android:layout_width">match_parent</item>
+    </style>
+    <style name="WelcomeContent">
+        <item name="android:layout_width">match_parent</item>
+    </style>
+</resources>
